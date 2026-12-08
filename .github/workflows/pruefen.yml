@@ -30,6 +30,8 @@ jobs:
   # Steigt die Version in manifest.json, entsteht nach bestandenen Prüfungen ein Release.
   # Sein Text ist der Abschnitt der Version aus CHANGELOG.md; den zeigt Home Assistant beim Update.
   # Der Marketplace (vorher HACS) zeigt die Versionsnummer und bietet nur Releases als Update an.
+  # Versionen mit „b“ (etwa 0.9.0b1) werden Vorabversionen: HACS bietet sie nur an,
+  # wenn beim Repository „Beta-Versionen anzeigen“ eingeschaltet ist.
   release:
     name: Release für neue Version
     needs: [tests, hassfest]
@@ -52,5 +54,7 @@ jobs:
           if gh release view "$version" >/dev/null 2>&1; then
             gh release edit "$version" --notes-file notes.md
           else
-            gh release create "$version" --target "$GITHUB_SHA" --title "Energy Hub $version" --notes-file notes.md
+            pre=""
+            case "$version" in *b*|*rc*) pre="--prerelease" ;; esac
+            gh release create "$version" $pre --target "$GITHUB_SHA" --title "Energy Hub $version" --notes-file notes.md
           fi

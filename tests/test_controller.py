@@ -1115,3 +1115,25 @@ def test_without_service_alerts_only_in_the_logbook():
         assert ctrl.snapshot()["log"][0]["title"] == "Heizstab läuft"
 
     asyncio.run(run())
+
+
+def test_smart_grid_mit_schluesseln_der_dimplex_integration():
+    """Gespeichert sind die alten Texte, die Auswahl bietet Schlüssel: geschaltet wird trotzdem."""
+
+    async def run():
+        hass, ctrl = make(c.ACT_SMART_GRID)
+        keys = ["hardware_input", "normal", "boost", "setback", "strong_boost"]
+        hass.states.set(SG, "hardware_input", options=keys)
+        await ctrl.async_start()
+        await sunny_until_boost(hass, ctrl)
+        assert ctrl.mode == "boost"
+        assert hass.states.get(SG).state == "boost"
+        entry = ctrl.snapshot()["log"][0]
+        assert entry["result"] == "sent"
+        assert "gibt es nicht" not in (entry.get("detail") or "")
+        # Die Vorgabe gilt als angenommen, es wird nicht erneut gesetzt
+        calls = len(hass.services.calls)
+        await tick(ctrl, 6)
+        assert len(hass.services.calls) == calls
+
+    asyncio.run(run())

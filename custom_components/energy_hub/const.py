@@ -5,7 +5,7 @@ from .alerts import LEVEL_ISSUES
 from .logic import MODE_BOOST, MODE_NORMAL, MODE_SETBACK, MODE_STRONG
 
 DOMAIN = "energy_hub"
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 TITLE = "Energy Hub"
 
 PANEL_URL_PATH = "energy-hub"

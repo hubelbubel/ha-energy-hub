@@ -48,6 +48,9 @@ from .alerts import (
     wanted,
 )
 from .logic import (
+    is_hot_water,
+    lock_values,
+    match_option,
     MODE_BOOST,
     MODE_LABEL,
     MODE_NORMAL,
@@ -522,7 +525,7 @@ class Controller:
     def _dhw_heating(self) -> bool | None:
         """Macht die Wärmepumpe gerade Warmwasser? Aus dem Status; None ohne Status."""
         status = self._text(c.CONF_ENT_STATUS)
-        return None if status is None else "warmwasser" in status.casefold()
+        return None if status is None else is_hot_water(status)
 
     def _text(self, key: str) -> str | None:
         entity_id = self.options.get(key)
@@ -542,7 +545,7 @@ class Controller:
         fireplace = self._number(c.CONF_ENT_FIREPLACE)[0]
         on_c = float(o[c.CONF_FIREPLACE_ON_C])
         lock = self._text(c.CONF_ENT_LOCK)
-        wanted = {v.strip().casefold() for v in str(o[c.CONF_LOCK_REGEN_VALUE]).split(",") if v.strip()}
+        wanted = lock_values(str(o[c.CONF_LOCK_REGEN_VALUE]))
         return {
             "return_target": return_target,
             "storage": {
@@ -1124,8 +1127,11 @@ class Controller:
                 MODE_SETBACK: o[c.CONF_OPT_SETBACK],
             }[mode]
         )
-        if mode == MODE_STRONG and offered is not None and option not in offered:
-            return str(o[c.CONF_OPT_BOOST])
+        if offered is None:
+            return option
+        option = match_option(option, offered)
+        if mode == MODE_STRONG and option not in offered:
+            return match_option(str(o[c.CONF_OPT_BOOST]), offered)
         return option
 
     def _shift_target(self, mode: str, base: float) -> float:
@@ -1182,8 +1188,9 @@ class Controller:
                     blocking=True,
                 )
                 detail = f"{entity_id} → {option}"
-                if option != self._smart_grid_option(mode):
-                    detail += f" (die Option „{self._smart_grid_option(mode)}“ gibt es nicht)"
+                configured = match_option(self._smart_grid_option(mode), offered)
+                if option != configured:
+                    detail += f" (die Option „{configured}“ gibt es nicht)"
                 return "sent", detail
 
             entity_id = o.get(c.CONF_ENT_SHIFT)

@@ -1,0 +1,3 @@
+# Entwicklung: Tests laufen ohne Home Assistant (tests/fake_ha.py), Screenshots mit Playwright
+pytest
+playwright

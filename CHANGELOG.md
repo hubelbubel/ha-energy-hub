@@ -2,6 +2,10 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 0.8.1 – 2026-12-08
+
+- Passt zur neuen Integration „Dimplex Wärmepumpe“: Smart Grid, Sperre und Status werden auch mit deren Schlüsseln erkannt (`boost`, `strong_boost`, `regenerative`, `hot_water`). Die gespeicherten Einstellungen mit den deutschen Namen des YAML-Packages müssen dafür nicht geändert werden.
+
 ## 0.8.0 – 2026-11-21
 
 - Benachrichtigung: Energy Hub meldet Auffälligkeiten an der Wärmepumpe und Fehler der Regelung an einen Benachrichtigungsdienst, etwa die Companion-App aufs Handy. Neuer Schritt „Benachrichtigung“ mit Dienst und Umfang. „Nur Auffälligkeiten und Fehler“ ist der Standard; „Alles“ schickt dazu jeden Eintrag des Logbuchs, gut zum Prüfen im Probebetrieb. Nach dem Speichern kommt eine Testnachricht.

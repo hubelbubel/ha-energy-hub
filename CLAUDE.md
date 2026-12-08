@@ -40,6 +40,15 @@ docs/                       Screenshots für die README
 - **Sicherheit der Anlage:** Standard ist der Probebetrieb, in dem nichts an die Wärmepumpe gesendet wird. Das bleibt so. Die Mindesthaltezeit gegen Takten des Verdichters darf nicht umgangen werden. Jede Schaltung braucht eine Begründung im Logbuch.
 - Unterstützt wird Home Assistant ab 2025.1 (`hacs.json`). Keine neueren HA-APIs ohne Rückfall verwenden.
 
+## Arbeitsweise (Claude Code in der Cloud, Nutzer am Handy)
+
+- Beim Sitzungsstart richtet `dev/setup.sh` (über `.claude/settings.json`) eine `.venv` mit pytest und Playwright ein und aktiviert sie.
+- Keine Pull Requests, direkt auf `main`; gepusht wird erst nach ausdrücklichem „pushen“.
+- Neues zum Ausprobieren an der Anlage zuerst als Beta-Version (`0.9.0b1`); die CI macht daraus eine Vorabversion, HACS zeigt sie nur mit „Beta-Versionen anzeigen“.
+- Rückmeldungen von der Anlage kommen als Screenshot, Export oder Diagnose im Chat. Die Cloud-Sitzung erreicht das HA des Nutzers nicht.
+- Die Wärmepumpe kommt über die Integration „Dimplex Wärmepumpe“ (`hubelbubel/ha-dimplex-wpm`). Deren Zustände sind Schlüssel (`boost`, `regenerative`, `hot_water`); `logic.match_option`, `lock_values` und `is_hot_water` verstehen sie und den deutschen Text des früheren Packages.
+- Gemeinsame Regeln für alle Integrationen stehen in `hubelbubel/ha-integration-vorlage` (CLAUDE.md).
+
 ## Prüfen
 
 ```bash

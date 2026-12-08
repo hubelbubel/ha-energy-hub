@@ -716,3 +716,47 @@ def decide(
             "hold",
         )
     return wanted
+
+
+# ---------------------------------------------------------------- Dimplex-Namen
+# Das frühere YAML-Package lieferte deutschen Text, die Integration „Dimplex Wärmepumpe“
+# (dimplex_wpm) liefert Schlüssel. Beide sollen ohne Umstellen der Einstellungen gehen.
+
+SMART_GRID_ALIASES: dict[str, str] = {
+    "hardware-eingang": "hardware_input",
+    "normalbetrieb (gelb)": "normal",
+    "verstärkter betrieb (grün)": "boost",
+    "verstärkt stufe 3 (dunkelgrün)": "strong_boost",
+    "abgesenkter betrieb (rot)": "setback",
+}
+LOCK_ALIASES: dict[str, str] = {"regenerativ": "regenerative", "keine": "none", "evu-sperre": "utility_lock"}
+
+
+def match_option(wanted: str, offered: Sequence[str]) -> str:
+    """Die Option der Auswahl, die zur eingestellten passt.
+
+    Erst wörtlich, dann ohne Groß-/Kleinschreibung, dann über die Dimplex-Namen in beide
+    Richtungen (Text des YAML-Packages ↔ Schlüssel der Integration). Passt nichts, bleibt
+    es bei der eingestellten Option.
+    """
+    if wanted in offered:
+        return wanted
+    key = wanted.strip().casefold()
+    reverse = {v: k for k, v in SMART_GRID_ALIASES.items()}
+    targets = {key, SMART_GRID_ALIASES.get(key, key), reverse.get(key, key)}
+    for option in offered:
+        if option.strip().casefold() in targets:
+            return option
+    return wanted
+
+
+def lock_values(text: str) -> set[str]:
+    """Sperrwerte aus der Einstellung (kommagetrennt), samt Dimplex-Schlüsseln."""
+    values = {v.strip().casefold() for v in text.split(",") if v.strip()}
+    return values | {LOCK_ALIASES[v] for v in values if v in LOCK_ALIASES}
+
+
+def is_hot_water(status: str) -> bool:
+    """Meldet der Status Warmwasserbetrieb? Text („Warmwasser“) oder Schlüssel („hot_water“)."""
+    low = status.casefold()
+    return "warmwasser" in low or low == "hot_water"
