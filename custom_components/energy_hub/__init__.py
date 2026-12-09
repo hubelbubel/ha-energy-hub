@@ -49,6 +49,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergyHubConfigEntry) ->
             [StaticPathConfig(c.STATIC_URL, str(Path(__file__).parent / "frontend"), False)]
         )
         async_register_websocket(hass)
+        # Karte fürs Dashboard: auf jeder Seite geladen, damit sie im Karten-Dialog erscheint
+        frontend.add_extra_js_url(hass, f"{c.STATIC_URL}/energy-hub-card.js?v={c.VERSION}")
         _register_services(hass)
         shared["static"] = True
 

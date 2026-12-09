@@ -10,6 +10,12 @@
  * Unten in allen Bereichen die Tagesleiste: Tageswerte und Verläufe folgen dem gezeigten Tag, Live-Werte bleiben live.
  */
 
+// Anlagenschema und Karte fürs Dashboard. Mit derselben Adresse (samt ?v=…) wie die Datei, die
+// Home Assistant auf jeder Seite lädt, damit es das Modul nur einmal gibt.
+const card = await import(new URL(`./energy-hub-card.js${new URL(import.meta.url).search}`, import.meta.url).href);
+const { HEATPUMP_KEYS, PALETTE_CSS, SCHEMA_CSS, buildSchema, renderSchema, liveAux, isGap } = card;
+export const { matcher } = card;
+
 const DOMAIN = "energy_hub";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const RANGES = [
@@ -47,11 +53,6 @@ const ENERGY_COUNTERS = {
   dis: ["ent_battery_discharge_energy"],
 };
 
-// Sensoren der Wärmepumpe; ist keiner hinterlegt, zeigt das Panel den Bereich Wärme ohne Anlagenschema
-const HEATPUMP_KEYS = [
-  "ent_flow", "ent_return", "ent_return_target", "ent_dhw", "ent_dhw_target", "ent_outdoor",
-  "ent_status", "ent_compressor", "ent_power_el", "ent_power_heat",
-];
 // Paneele, die im Verlauf gleichzeitig farbig hervorgehoben werden können (Farben --p1 bis --p7)
 const PANEL_SLOTS = 7;
 const PV_INVERTER_KEYS = [
@@ -223,8 +224,6 @@ export const EXPORT_RANGES = [
   { hours: 720, step: 900e3, label: "30 Tage", detail: "ein Wert je 15 Minuten" },
 ];
 
-const GAP_STATES = new Set(["", "unknown", "unavailable", "none", "None"]);
-const isGap = (raw) => raw === null || raw === undefined || GAP_STATES.has(String(raw));
 
 /**
  * Zeitgewichteter Mittelwert je Raster. Home Assistant speichert nur Änderungen,
@@ -319,12 +318,6 @@ export function episodes(rows, isActive, t0, tEnd) {
   }
   if (start !== null) out.push({ start: Math.max(start, t0), end: tEnd, began: start > t0, open: true });
   return out;
-}
-
-/** Vergleicht einen Zustand mit den hinterlegten Werten, z. B. "Regenerativ, 14". */
-export function matcher(values) {
-  const wanted = new Set(String(values ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean));
-  return (raw) => wanted.has(String(raw).trim().toLowerCase());
 }
 
 /** Ortszeit mit Zeitzonenversatz, z. B. 2026-11-16T12:05:00+01:00. */
@@ -1617,21 +1610,8 @@ export function buildPvExport({ version, created, t0, step, n, system, panels, a
 /* ------------------------------------------------------------------ Stile */
 
 const STYLE = `
+${PALETTE_CSS}
 :host {
-  --ink: var(--primary-text-color, #1c1c1c);
-  --ink-2: var(--secondary-text-color, #6b6b6b);
-  --plane: var(--primary-background-color, #f6f6f4);
-  --surface: var(--card-background-color, #ffffff);
-  --rule: var(--divider-color, rgba(0, 0, 0, 0.12));
-  --accent: var(--primary-color, #03a9f4);
-  --radius: var(--ha-card-border-radius, 12px);
-  --c-flow: #eb6834;
-  --c-return: #2a78d6;
-  --c-dhw: #1baf7a;
-  --c-pv: #eda100;
-  --c-store: #6250d6;
-  --c-warn: #d03b3b;
-  --p1: #2a78d6; --p2: #eb6834; --p3: #1baf7a; --p4: #eda100; --p5: #e87ba4; --p6: #008300; --p7: #6250d6;
   /* Spalte, damit die Tagesleiste auch auf kurzen Seiten unten steht */
   display: flex;
   flex-direction: column;
@@ -1642,15 +1622,6 @@ const STYLE = `
   font-size: 15px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-}
-:host([dark]) {
-  --c-flow: #d95926;
-  --c-return: #3987e5;
-  --c-dhw: #199e70;
-  --c-pv: #c98500;
-  --c-store: #9085e9;
-  --c-warn: #e66767;
-  --p1: #3987e5; --p2: #d95926; --p3: #199e70; --p4: #c98500; --p5: #d55181; --p6: #0ca30c; --p7: #9085e9;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -1719,28 +1690,8 @@ button.info[aria-expanded="true"] { background: var(--ink); border-color: var(--
 .foot.info-text { margin: 0 0 14px; }
 
 /* ---- Anlagenschema ---- */
-.schema { width: 100%; max-width: 620px; height: auto; display: block; overflow: visible; }
-.schema .box { fill: none; stroke: var(--ink-2); stroke-width: 1.5; }
-.schema .tank { fill: color-mix(in srgb, var(--c-dhw) 12%, transparent); stroke: var(--c-dhw); stroke-width: 1.5; }
-.schema .fan { fill: none; stroke: var(--ink-2); stroke-width: 1.5; transform-origin: 76px 169px; }
-.schema .pipe { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.schema .pipe.flow { stroke: var(--c-flow); }
-.schema .pipe.return { stroke: var(--c-return); }
-.schema .pulse { fill: none; stroke: var(--plane); stroke-width: 3; stroke-linecap: butt; stroke-dasharray: 2 22; opacity: 0; }
-.schema.running .pulse:not(.aux-pulse), .schema .pulse.on { opacity: 0.75; animation: flow 1.6s linear infinite; }
-.schema.running .fan { animation: spin 2.4s linear infinite; }
-.schema .pipe.aux { stroke: var(--ink-2); stroke-width: 1.5; }
-.schema .pipe.aux.hot { stroke: var(--c-flow); stroke-width: 3; }
-.schema .store { fill: none; stroke: var(--c-store); stroke-width: 1.5; }
-.schema .store.ready { fill: color-mix(in srgb, var(--c-store) 14%, transparent); }
-.schema .hide { display: none; }
-.schema text { fill: var(--ink); font-size: 13px; }
-.schema .cap { fill: var(--ink-2); font-size: 12px; }
-.schema .val { font-size: 17px; font-weight: 500; }
-@keyframes flow { to { stroke-dashoffset: -24; } }
-@keyframes spin { to { transform: rotate(360deg); } }
+${SCHEMA_CSS}
 @media (prefers-reduced-motion: reduce) {
-  .schema.running .pulse:not(.aux-pulse), .schema .pulse.on, .schema.running .fan { animation: none; }
   .switch, .switch::after { transition: none; }
 }
 
@@ -2181,7 +2132,8 @@ class EnergyHubPanel extends HTMLElement {
     }, DURATIONS.map((d) => h("option", { value: d.minutes ?? "", selected: d.minutes === 120 }, d.label)));
     $.endOverride = h("button", { class: "plain", hidden: true, onclick: () => this._call("clear_override") }, "Handbetrieb beenden");
 
-    $.schema = this._buildSchema();
+    this._schema = buildSchema();
+    $.schema = this._schema.svg;
     $.facts = h("dl", { class: "facts" });
 
     $.ranges = h("div", { class: "seg", role: "group", "aria-label": "Zeitraum" },
@@ -2291,63 +2243,6 @@ class EnergyHubPanel extends HTMLElement {
     this._showTab($.panes[tab] ? tab : "overview");
   }
 
-  _buildSchema() {
-    const $ = this.$;
-    const t = (x, y, cls, anchor = "middle") => s("text", { x, y, class: cls, "text-anchor": anchor });
-    $.sOutdoor = t(76, 88, "val");
-    $.sCompressor = t(16, 258, "cap", "start");
-    $.sStatus = t(16, 278, "cap", "start");
-    $.sDhw = t(301, 112, "val");
-    $.sDhwTarget = t(301, 134, "cap");
-    $.sFlow = t(476, 138, "val");
-    $.sReturn = t(476, 246, "val");
-    $.sReturnTarget = t(476, 266, "cap");
-    const flowPath = "M136 152 H236 M366 152 H416 V168 H536 V184 H416";
-    const svg = s("svg", { class: "schema", viewBox: "0 0 560 300", role: "img", "aria-label": "Anlagenschema der Wärmepumpe mit aktuellen Temperaturen" },
-      // Außengerät
-      s("text", { x: 76, y: 64, class: "cap", "text-anchor": "middle" }, "Außen"),
-      $.sOutdoor,
-      s("rect", { x: 16, y: 104, width: 120, height: 130, rx: 8, class: "box" }),
-      s("g", { class: "fan" },
-        s("circle", { cx: 76, cy: 169, r: 38 }),
-        s("path", { d: "M76 169 L76 135 M76 169 L105.4 186 M76 169 L46.6 186" }),
-        s("circle", { cx: 76, cy: 169, r: 5 })),
-      $.sCompressor, $.sStatus,
-      // Inneneinheit mit Warmwasserspeicher
-      s("rect", { x: 236, y: 36, width: 130, height: 228, rx: 8, class: "box" }),
-      s("rect", { x: 250, y: 50, width: 102, height: 100, rx: 20, class: "tank" }),
-      s("text", { x: 301, y: 88, class: "cap", "text-anchor": "middle" }, "Warmwasser"),
-      $.sDhw, $.sDhwTarget,
-      s("text", { x: 301, y: 250, class: "cap", "text-anchor": "middle" }, "Inneneinheit"),
-      // Leitungen: Vorlauf oben, Rücklauf unten, Heizkreis rechts
-      s("path", { d: flowPath, class: "pipe flow" }),
-      s("path", { d: "M416 184 V200 H536 V216 H366 M236 192 H136", class: "pipe return" }),
-      s("path", { d: flowPath, class: "pulse" }),
-      s("text", { x: 476, y: 114, class: "cap", "text-anchor": "middle" }, "Vorlauf"),
-      $.sFlow, $.sReturn, $.sReturnTarget,
-      s("text", { x: 476, y: 292, class: "cap", "text-anchor": "middle" }, "Heizkreis")
-    );
-    // Zweite Reihe: Kamin lädt den Speicher, der Speicher versorgt den Heizkreis
-    $.sFire = t(76, 372, "val");
-    $.sFireState = t(76, 394, "cap");
-    $.sFirePipe = s("path", { d: "M136 376 H250", class: "pipe aux" });
-    $.gFire = s("g", { class: "hide" },
-      s("text", { x: 76, y: 322, class: "cap", "text-anchor": "middle" }, "Kamin"),
-      s("rect", { x: 16, y: 332, width: 120, height: 88, rx: 8, class: "box" }),
-      $.sFire, $.sFireState, $.sFirePipe);
-    $.sStore = t(301, 378, "val");
-    $.sStoreState = t(301, 400, "cap");
-    $.sStoreBox = s("rect", { x: 250, y: 320, width: 102, height: 108, rx: 20, class: "store" });
-    $.sStorePipe = s("path", { d: "M352 376 H476 V304", class: "pipe aux" });
-    $.sStorePulse = s("path", { d: "M352 376 H476 V304", class: "pulse aux-pulse" });
-    $.gStore = s("g", { class: "hide" },
-      $.sStoreBox,
-      s("text", { x: 301, y: 352, class: "cap", "text-anchor": "middle" }, "Speicher"),
-      $.sStore, $.sStoreState, $.sStorePipe, $.sStorePulse);
-    svg.append($.gFire, $.gStore);
-    return svg;
-  }
-
   /* ---------------------------------------------------------- Zustände */
 
   _state(key) {
@@ -2414,42 +2309,8 @@ class EnergyHubPanel extends HTMLElement {
     $.modes.strong.hidden = !snap.settings.strong_enabled && st.override?.mode !== "strong";
     $.endOverride.hidden = !st.override;
 
-    // Anlagenschema
-    const comp = this._state("ent_compressor")?.state;
-    const running = comp === "on";
-    $.schema.classList.toggle("running", running);
-    $.sOutdoor.textContent = cfg.ent_outdoor ? fmtC(this._value("ent_outdoor")) : "";
-    $.sCompressor.textContent = !cfg.ent_compressor ? "" : running ? "Verdichter läuft" : comp === "off" ? "Verdichter steht" : "Verdichter: kein Wert";
-    const status = this._state("ent_status")?.state;
-    $.sStatus.textContent = status && !["unknown", "unavailable"].includes(status) ? status : "";
-    $.sDhw.textContent = cfg.ent_dhw ? fmtC(this._value("ent_dhw")) : "";
-    const dhwT = this._value("ent_dhw_target");
-    $.sDhwTarget.textContent = isNum(dhwT) ? `Soll ${fmtC(dhwT)}` : "";
-    $.sFlow.textContent = cfg.ent_flow ? fmtC(this._value("ent_flow")) : "";
-    $.sReturn.textContent = cfg.ent_return ? fmtC(this._value("ent_return")) : "";
-    const retT = this._value("ent_return_target");
-    $.sReturnTarget.textContent = isNum(retT) ? `Rücklauf, Soll ${fmtC(retT)}` : "Rücklauf";
-
-    // Kamin und Speicher
-    const hasFire = Boolean(cfg.ent_fireplace);
-    const hasStore = Boolean(cfg.ent_storage);
-    $.schema.setAttribute("viewBox", hasFire || hasStore ? "0 0 560 440" : "0 0 560 300");
-    $.gFire.classList.toggle("hide", !hasFire);
-    $.gStore.classList.toggle("hide", !hasStore);
-    const live = this._liveAux();
-    if (hasFire) {
-      $.sFire.textContent = fmtC(live.fireTemp);
-      $.sFireState.textContent = live.fireStatus || (live.fireOn === null ? "" : live.fireOn ? "brennt" : "aus");
-      $.sFirePipe.classList.toggle("hot", Boolean(live.fireOn) && hasStore);
-      $.sFirePipe.classList.toggle("hide", !hasStore);
-    }
-    if (hasStore) {
-      $.sStore.textContent = fmtC(live.storeTemp);
-      $.sStoreState.textContent = live.drawing ? "liefert" : live.ready === null ? "" : live.ready ? "bereit" : "nicht bereit";
-      $.sStoreBox.classList.toggle("ready", Boolean(live.ready));
-      $.sStorePipe.classList.toggle("hot", Boolean(live.drawing));
-      $.sStorePulse.classList.toggle("on", Boolean(live.drawing));
-    }
+    // Anlagenschema mit Kamin und Speicher
+    renderSchema(this._schema, snap, this._hass);
 
     this._renderFacts();
     this._renderRules();
@@ -2461,24 +2322,7 @@ class EnergyHubPanel extends HTMLElement {
 
   /** Kamin und Speicher aus den aktuellen Zuständen: Temperaturen, brennt, bereit, liefert. */
   _liveAux() {
-    const set = this._snap.settings;
-    const storeTemp = this._value("ent_storage");
-    const fireTemp = this._value("ent_fireplace");
-    const lock = this._state("ent_lock")?.state;
-    const status = this._state("ent_fireplace_status")?.state;
-    // Bereit wie im Regler der Wärmepumpe: Rücklaufsoll plus Differenz, sonst die feste Ersatz-Schwelle
-    const retTarget = this._value("ent_return_target");
-    const readyAt = isNum(retTarget) ? retTarget + Number(set.storage_ready_delta_k) : Number(set.storage_ready_c);
-    return {
-      storeTemp,
-      readyAt,
-      relative: isNum(retTarget),
-      ready: isNum(storeTemp) ? storeTemp >= readyAt : null,
-      fireTemp,
-      fireOn: isNum(fireTemp) ? fireTemp >= Number(set.fireplace_on_c) : null,
-      fireStatus: status && !isGap(status) ? status : "",
-      drawing: lock === undefined || isGap(lock) ? null : matcher(set.lock_regen_value)(lock),
-    };
+    return liveAux(this._snap, this._hass);
   }
 
   _renderFacts() {

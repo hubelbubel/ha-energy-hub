@@ -30,6 +30,8 @@
              ?weg=wp  (Wärmepumpe hinterlegt, aber nicht erreichbar, etwa ohne Modbus-Karte)
              ?ohneverlauf=netz  (Sensor hat einen Wert, aber keinen Verlauf, etwa vom Recorder ausgeschlossen)
              ?seit=40  (seit wie vielen Tagen es Statistik gibt; Verlauf und 5-Minuten-Werte reichen wie im Recorder 10 Tage zurück)
+             ?karte=1  (statt des Panels die Karte fürs Dashboard, schmal und breit nebeneinander)
+  Klicks auf Werte im Anlagenschema stehen als „MORE-INFO <Entität>“ in der Konsole.
 -->
 <script type="module">
   import "../custom_components/energy_hub/frontend/energy-hub-panel.js";
@@ -295,7 +297,7 @@
   const surplusNow = scene === "empty" ? null : night ? -20 : strong ? 1150 : 2140;
   const wpNow = strong ? 2650 : running ? 1840 : 40;
   const snapshot = {
-    version: "0.8.2",
+    version: "0.9.0b1",
     export_extra: scene === "empty" ? [] : extra,
     consumers: scene === "empty" ? [] : consumers,
     entities: scene === "empty"
@@ -532,10 +534,27 @@
   } catch (_err) {
     // ohne Speicher startet das Panel in der Übersicht
   }
-  const panel = document.createElement("energy-hub-panel");
-  document.body.append(panel);
-  panel.narrow = innerWidth < 870;
-  panel.hass = hass;
+  // so öffnet Home Assistant den Dialog mit Verlauf und Informationen
+  window.addEventListener("hass-more-info", (e) => console.log("MORE-INFO", e.detail.entityId));
+  if (q.get("karte")) {
+    // Dashboard nachgestellt: Spalten wie im Raster einer Ansicht, Karte mit und ohne Titel
+    document.body.style.background = "var(--primary-background-color)";
+    const grid = document.createElement("div");
+    grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px;padding:12px;align-items:start";
+    for (const [width, config] of [["", {}], ["span 2", { title: "Heizung", show_link: false }]]) {
+      const card = document.createElement("energy-hub-heat-card");
+      card.style.gridColumn = innerWidth < 760 ? "" : width;
+      card.setConfig(config);
+      grid.append(card);
+      card.hass = hass;
+    }
+    document.body.append(grid);
+  } else {
+    const panel = document.createElement("energy-hub-panel");
+    document.body.append(panel);
+    panel.narrow = innerWidth < 870;
+    panel.hass = hass;
+  }
 </script>
 </body>
 </html>

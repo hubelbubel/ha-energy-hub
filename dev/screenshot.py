@@ -326,6 +326,31 @@ with sync_playwright() as p:
     if page.evaluate(state) != [True, "false"]:
         problems.append(f"pv-info: mit der Tastatur schließt die Erklärung nicht: {page.evaluate(state)}")
     page.close()
+    # Karte fürs Dashboard und Klick auf Werte im Schema: Panel und Karte öffnen den Dialog der Entität
+    for name, w, h, query, host in (
+        ("karte-desktop-light", 1360, 900, "?karte=1&mode=boost", "energy-hub-heat-card"),
+        ("karte-desktop-dark", 1360, 900, "?karte=1&mode=boost&theme=dark", "energy-hub-heat-card"),
+        ("karte-mobile-light", 390, 844, "?karte=1&mode=boost", "energy-hub-heat-card"),
+        ("karte-desktop-empty", 1360, 900, "?karte=1&mode=empty", "energy-hub-heat-card"),
+        ("panel-klick", 1360, 900, "?tab=heat&mode=boost", "energy-hub-panel"),
+    ):
+        page = browser.new_page(viewport={"width": w, "height": h})
+        page.clock.set_fixed_time(FIXED)
+        page.on("console", lambda m, n=name: m.type == "error" and "404" not in m.text and problems.append(f"{n}: {m.text}"))
+        page.on("pageerror", lambda e, n=name: problems.append(f"{n}: {e}"))
+        opened = []
+        page.on("console", lambda m: m.text.startswith("MORE-INFO") and opened.append(m.text.split()[1]))
+        page.goto(base + query)
+        page.wait_for_timeout(700)
+        page.screenshot(path=str(OUT / f"{name}.png"), full_page=True)
+        if "empty" not in name:
+            page.locator(f"{host} .schema .hit[aria-label^='Vorlauf']").first.click()
+            page.locator(f"{host} .schema .hit[aria-label^='Speicher, Zustand']").first.focus()
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(100)
+            if opened != ["sensor.wp_vorlauftemperatur", "sensor.wp_sperre"]:
+                problems.append(f"{name}: Klick auf Werte öffnete {opened}")
+        page.close()
     browser.close()
 server.shutdown()
 

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 const m = await import("../custom_components/energy_hub/frontend/energy-hub-panel.js");
+const card = await import("../custom_components/energy_hub/frontend/energy-hub-card.js");
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const HOUR = 3600e3;
@@ -351,4 +352,31 @@ test("heatPumpPower: Leistung der Wärmepumpe nur bei laufendem Verdichter", () 
   // ohne Verdichter-Sensor bleibt der Wert, wie er ist
   assert.equal(m.heatPumpPower(820, undefined), 820);
   assert.equal(m.heatPumpPower(null, "on"), null);
+});
+
+test("liveAux: Speicher bereit ab Rücklaufsoll plus Differenz, Kamin und Sperre wie im Panel", () => {
+  const snap = {
+    entities: { ent_storage: "sensor.speicher", ent_fireplace: "sensor.kamin", ent_lock: "sensor.sperre",
+      ent_return_target: "sensor.ruecklauf_soll", ent_fireplace_status: "sensor.kamin_status", ent_flow: "sensor.vorlauf" },
+    settings: { storage_ready_delta_k: 5, storage_ready_c: 45, fireplace_on_c: 60, lock_regen_value: "Regenerativ, regenerative" },
+  };
+  const hass = { states: {
+    "sensor.speicher": { state: "38.5" }, "sensor.kamin": { state: "72" }, "sensor.sperre": { state: "regenerative" },
+    "sensor.ruecklauf_soll": { state: "33" }, "sensor.kamin_status": { state: "unavailable" },
+  } };
+  const live = card.liveAux(snap, hass);
+  assert.equal(live.readyAt, 38);
+  assert.equal(live.ready, true);
+  assert.equal(live.fireOn, true);
+  assert.equal(live.fireStatus, "");
+  assert.equal(live.drawing, true);
+  assert.ok(card.hasHeatPump(snap));
+  assert.ok(!card.hasHeatPump({ entities: { ent_storage: "sensor.speicher" } }));
+  // ohne Rücklaufsoll gilt die feste Schwelle, ohne Sperre ist „liefert“ unbekannt
+  delete hass.states["sensor.ruecklauf_soll"];
+  hass.states["sensor.sperre"] = { state: "unknown" };
+  const fixed = card.liveAux(snap, hass);
+  assert.equal(fixed.readyAt, 45);
+  assert.equal(fixed.ready, false);
+  assert.equal(fixed.drawing, null);
 });

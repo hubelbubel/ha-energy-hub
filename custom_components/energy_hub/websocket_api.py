@@ -22,21 +22,27 @@ def _controller(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     return controller
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{c.DOMAIN}/subscribe"})
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{c.DOMAIN}/subscribe", vol.Optional("log", default=True): bool}
+)
 @callback
 def ws_subscribe(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Sendet den Zustand sofort und bei jeder Änderung. Das Logbuch nur, wenn es sich geändert hat."""
+    """Sendet den Zustand sofort und bei jeder Änderung. Das Logbuch nur, wenn es sich geändert hat.
+
+    Die Karte fürs Dashboard braucht kein Logbuch und fragt mit log: false.
+    """
     controller = _controller(hass, connection, msg)
     if controller is None:
         return
+    want_log = msg["log"]
     sent_rev = -1
 
     @callback
     def _forward() -> None:
         nonlocal sent_rev
-        with_log = controller.log_rev != sent_rev
+        with_log = want_log and controller.log_rev != sent_rev
         sent_rev = controller.log_rev
         connection.send_message(
             websocket_api.event_message(msg["id"], controller.snapshot(with_log=with_log))

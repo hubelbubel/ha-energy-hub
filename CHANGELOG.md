@@ -2,6 +2,11 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 0.9.0b1 – 2026-12-09
+
+- Neu: Karte fürs Dashboard „Energy Hub: Wärme“ (`custom:energy-hub-heat-card`). Sie zeigt das Anlagenschema aus dem Bereich Wärme mit allen Werten, Kamin und Speicher, so wie im Panel. Zu finden unter „Karte hinzufügen“; nach dem Update die Seite einmal neu laden.
+- Ein Klick auf einen Wert im Anlagenschema öffnet Verlauf und Informationen der Entität, in der Karte und im Panel.
+
 ## 0.8.2 – 2026-12-09
 
 - Behoben: Schein-Überschuss durch die elektrische Leistung der Wärmepumpe. Ist „Verdichter läuft“ hinterlegt, zählt die Leistung nur noch, solange der Verdichter läuft. Dimplex rechnet seine Leistung nur aus und zeigte im Stillstand 820 W, während eine Stromklemme 50 W maß; Energy Hub hob deshalb schon bei gut 500 W Einspeisung an.
