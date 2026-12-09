@@ -181,7 +181,6 @@ Die Aussagen in der Übersicht sind feste Regeln mit Zahlen, kein Sprachmodell. 
 | Wärmepumpe: Anteil Solarstrom | Herkunft ihres Stroms, vorsichtig gerechnet: Netzbezug und Strom aus der Batterie zählen zuerst bei der Wärmepumpe, erst der Rest gilt als Solarstrom; „überwiegend mit Solarstrom“ ab 50 % |
 | … läuft meist mit Netzstrom | Verbraucher mit mindestens 1 kWh, davon mindestens 60 % zeitgleich mit Netzbezug, während mindestens halb so viel eingespeist wurde; höchstens drei |
 | Die Wärmepumpe taktet / läuft in langen Zügen | mittlere Laufzeit unter 10 min / mindestens 30 min, bei mindestens fünf vollständigen Läufen |
-| Arbeitszahl | Wärme durch Strom aus den Leistungs-Sensoren; gut ab 3,5, auffällig unter 2,5 |
 | Der Heizstab lief | jede Laufzeit über null |
 | Der Kamin-Speicher hat mitgeheizt | mindestens eine Entnahme |
 | Beim Anheben … % Solarstrom | Zeit im Zustand „angehoben“ (beide Stufen) über null, mit gewähltem Eingriff, und mindestens 0,5 kWh Strom der Wärmepumpe dabei; gerechnet wie die Zeile zur Wärmepumpe. Gut ab 70 %, auffällig unter 40 %: dann ist die Schwelle zum Anheben zu niedrig |
@@ -195,12 +194,37 @@ Die Aussagen zur Wärme erscheinen nur, wenn mindestens ein Sensor der Wärmepum
 
 ## Stand
 
-Version 0.8.1. Die Regellogik und die Abläufe im Regler sind durch 93 automatische Tests abgedeckt, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, die Erkennung der Tigo-Optimierer durch 5, die Exporte durch 15, die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage und Logbuch durch 25 und die für PV durch 17 weitere. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers und die Benachrichtigungen sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Der Bereich PV ist mit Beispieldaten geprüft (16 Optimierer an einem MPPT), noch nicht an der echten Anlage. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe, nur mit PV und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chrome geprüft, einschließlich Erstellen und Herunterladen beider Exporte, dem Anordnen der Optimierer und der Zeitleiste unter den Kacheln, jeweils mit Maus, Tastatur und simuliertem Finger, und der Tagesleiste bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App sind Anordnen, Zeitleiste und Tagesleiste nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
+Version 0.8.2. Die Regellogik und die Abläufe im Regler sind durch 95 automatische Tests abgedeckt, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, die Erkennung der Tigo-Optimierer durch 5, die Exporte durch 16, die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage und Logbuch durch 26 und die für PV durch 17 weitere. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers und die Benachrichtigungen sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Der Bereich PV ist mit Beispieldaten geprüft (16 Optimierer an einem MPPT), noch nicht an der echten Anlage. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe, nur mit PV und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chrome geprüft, einschließlich Erstellen und Herunterladen beider Exporte, dem Anordnen der Optimierer und der Zeitleiste unter den Kacheln, jeweils mit Maus, Tastatur und simuliertem Finger, und der Tagesleiste bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App sind Anordnen, Zeitleiste und Tagesleiste nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
+
+## Strom der Wärmepumpe: gemessen oder gerechnet
+
+Die Regelung rechnet „für die Wärmepumpe übrig“ als Überschuss plus das, was die Wärmepumpe gerade zieht, und lernt daraus die Schwelle zum Anheben. Ist dieser Wert zu hoch, sieht Energy Hub Überschuss, den es nicht gibt, hebt an, und die Wärmepumpe holt den Strom aus Netz oder Akku.
+
+Genau das passierte mit der elektrischen Leistung einer Dimplex-Wärmepumpe (Register 377). Der Wärmepumpenmanager misst seinen Strom nicht, er rechnet ihn aus. Vergleich mit einer Stromklemme an einer HPL 12S-TUW am 08.12.2026:
+
+| Lage | Stromklemme | Register 377 |
+|---|---|---|
+| Verdichter steht | etwa 50 W | konstant etwa 820 W |
+| nach dem Abschalten | sofort etwa 0 W | fällt über etwa 30 min langsam von 2,0 kW auf 820 W |
+| im Lauf | 2,7–2,8 kW | 2,1–2,2 kW, etwa 20 % weniger |
+
+Mit Register 377 rechnete Energy Hub im Stillstand 820 W zum Überschuss dazu und lernte eine Schwelle um 1,3–1,5 kW statt rund 2,8 kW, weil auch die 820 W als „läuft“ zählten. Schon gut 500 W Einspeisung reichten zum Anheben. Deshalb gilt seit 0.8.2:
+
+| Wofür | Quelle |
+|---|---|
+| Elektrische Leistung (Schritt Wärmepumpe) | ein Stromzähler oder eine Stromklemme an der Wärmepumpe, möglichst mit Heizstab |
+| Läuft die Wärmepumpe | „Verdichter läuft“ (Schritt Wärmepumpe); nur ohne diesen Sensor eine Leistung ab 300 W |
+| Leistung in „übrig“ und im Panel | nur, solange der Verdichter läuft; sonst 0 W (auch ein Heizstab ohne Verdichter zählt nicht als übrig) |
+| Lernen der Schwelle | nur, solange der Verdichter läuft; neue Entität für die Leistung = neu lernen |
+| Stromzähler (Schritt Effizienz und Export) | Zählerstand in kWh, auch einer, der sich monatlich zurücksetzt: Der Export zählt nach dem Zurücksetzen ab 0 weiter |
+| Heizleistung, Leistungszahl, Arbeitszahl | nicht im Energy Hub; das macht die Integration der Wärmepumpe (bei Dimplex mit der Stromklemme) |
+
+Die Integration [Dimplex Wärmepumpe](https://github.com/hubelbubel/ha-dimplex-wpm) zeigt Heizleistung und elektrische Leistung ab 0.2.0b5 ebenfalls mit 0 W, solange der Verdichter steht. Im Lauf bleibt Register 377 aber rund 20 % zu niedrig; für die Regelung ist die Klemme deshalb besser.
 
 ## Wärme: was der Bereich macht
 
 - **Lage:** ein Satz, was die Heizung gerade tut und warum, daneben ein Anlagenschema mit Außen-, Vorlauf-, Rücklauf- und Warmwassertemperatur.
-- **Kennwerte:** PV-Überschuss (gemittelt, nie unter 0 W; Netzbezug zählt als 0), für die Wärmepumpe übrig (nie unter 0 W), Überschuss ohne Akku (darf negativ sein: so viel liefern Akku oder Netz), Prognose für den Rest des Tages und für morgen, Stromaufnahme, Heizleistung, Leistungszahl. Dazu für den gezeigten Tag, woher der Strom der Wärmepumpe kam (vom Dach, aus dem Akku, aus dem Netz) und wie viel davon beim Anheben vom Dach kam; gerechnet wie in der Auswertung.
+- **Kennwerte:** PV-Überschuss (gemittelt, nie unter 0 W; Netzbezug zählt als 0), für die Wärmepumpe übrig (nie unter 0 W), Überschuss ohne Akku (darf negativ sein: so viel liefern Akku oder Netz), Prognose für den Rest des Tages und für morgen, Stromaufnahme der Wärmepumpe (0 W, solange der Verdichter steht). Heizleistung, Leistungs- und Arbeitszahl zeigt die Integration der Wärmepumpe, etwa „Dimplex Wärmepumpe“. Dazu für den gezeigten Tag, woher der Strom der Wärmepumpe kam (vom Dach, aus dem Akku, aus dem Netz) und wie viel davon beim Anheben vom Dach kam; gerechnet wie in der Auswertung.
 - **Verlauf:** Überschuss, für die Wärmepumpe übrig (gepunktet) und mit hinterlegtem Akku ohne Akku (gestrichelt), dazu die Schwellen; Temperaturen und Eingriffe (stark angehoben als höherer, kräftigerer Balken) auf einer gemeinsamen Zeitachse (24 Stunden, 48 Stunden, 7 Tage), mit Ablesung beim Überfahren und Tabellenansicht.
 - **Regelung:** hebt an, wenn genug eigener Strom für die Wärmepumpe übrig ist, in zwei Stufen, und senkt im Absenkfenster ab, morgens oder über Nacht, wenn die Prognose später Sonne verspricht.
 - **Logbuch:** jede Schaltung mit Begründung, den Messwerten zum Zeitpunkt und dem Ergebnis (gesendet, nur protokolliert, fehlgeschlagen), dazu die Auffälligkeiten aus der Benachrichtigung. Die Einträge erscheinen auch im Logbuch von Home Assistant.
@@ -216,7 +240,7 @@ Version 0.8.1. Die Regellogik und die Abläufe im Regler sind durch 93 automatis
 - Ein Sensor für den PV-Überschuss (W oder kW). Geeignet ist auch ein Netzleistungs-Sensor, bei dem Einspeisung negativ ist; das Vorzeichen stellst du ein. Am besten ein ungeglätteter Wert, Energy Hub mittelt selbst.
 - Für das Absenken: ein Sensor „PV-Prognose Rest heute“ (kWh oder Wh), zum Beispiel aus Solcast oder Forecast.Solar. Für ein Absenkfenster über Mitternacht zusätzlich „PV-Prognose morgen“.
 - Damit das Anheben nicht den Akku leert: die Leistung der Batterie im Schritt Strom; damit die Regelung erkennt, ob der Akku ohnehin voll wird, dazu ihr Ladestand.
-- Damit die Regelung die Wärmepumpe aus dem Überschuss herausrechnet und ihre Leistung lernt: die elektrische Leistung der Wärmepumpe.
+- Damit die Regelung die Wärmepumpe aus dem Überschuss herausrechnet und ihre Leistung lernt: die elektrische Leistung der Wärmepumpe, am besten von einem Stromzähler oder einer Stromklemme, dazu „Verdichter läuft“ (siehe „Strom der Wärmepumpe: gemessen oder gerechnet“).
 - Damit das Warmwasser nachmittags nachgeladen wird: Warmwasser-Temperatur und -Soll (Schritt Wärmepumpe) und die Warmwasser-Hysterese als Zahl-Entität (Schritt Eingriff).
 - Für Benachrichtigungen: ein Dienst aus `notify`, etwa die Companion-App (siehe „Benachrichtigung“).
 
@@ -276,7 +300,7 @@ Das gilt nur mit hinterlegter Leistung der Batterie (Schritt Strom); fehlt ihr W
 | Wärmepumpe läuft, Sonne | 400 W | 1.600 W | lädt 1.000 W | 2.000 W |
 | Wärmepumpe läuft, Akku stützt | 0 W | 1.600 W | entlädt 900 W | 700 W |
 
-**Gelernte Schwelle:** Statt der festen 1.500 W gilt, was die Wärmepumpe im Lauf zieht, sobald Energy Hub das aus 30 min Laufzeit gelernt hat. Als Lauf zählt eine elektrische Leistung ab 300 W. Bis 6 h Laufzeit ist es der Mittelwert, danach ein gleitender Mittelwert über rund 6 h Laufzeit; so folgt der Wert langsam der Jahreszeit (bei Kälte zieht eine Luft-Wärmepumpe mehr). Der Wert ist auf 50 W gerundet, übersteht Neustarts und steht im Panel unter „So wird geregelt“. Abschalten lässt sich das mit „Schwelle an die Wärmepumpe anpassen“; dann gilt wieder die feste Schwelle.
+**Gelernte Schwelle:** Statt der festen 1.500 W gilt, was die Wärmepumpe im Lauf zieht, sobald Energy Hub das aus 30 min Laufzeit gelernt hat. Gelernt wird nur, solange der Verdichter läuft (ohne Verdichter-Sensor: elektrische Leistung ab 300 W). Wechselt die Entität für die elektrische Leistung, verwirft Energy Hub das Gelernte und lernt neu. Bis 6 h Laufzeit ist es der Mittelwert, danach ein gleitender Mittelwert über rund 6 h Laufzeit; so folgt der Wert langsam der Jahreszeit (bei Kälte zieht eine Luft-Wärmepumpe mehr). Der Wert ist auf 50 W gerundet, übersteht Neustarts und steht im Panel unter „So wird geregelt“. Abschalten lässt sich das mit „Schwelle an die Wärmepumpe anpassen“; dann gilt wieder die feste Schwelle.
 
 **Akku wird ohnehin voll:** Mit Ladestand der Batterie (Schritt Strom) lernt Energy Hub ihre Kapazität: Energie, die in den Akku floss, geteilt durch die Änderung des Ladestands, geschätzt je 20 Prozentpunkte und über die letzten fünf Schätzungen gemittelt. Reicht die Prognose für den Rest des Tages für mindestens das Doppelte dessen, was dem Akku zum Vollladen fehlt, zählt auch seine Ladeleistung als übrig. Die Wärmepumpe darf dann schon anheben, während der Akku noch lädt, statt mittags auf einen vollen Akku zu warten.
 
@@ -358,7 +382,7 @@ Gemeldet wird:
 
 | Meldung | Wann | Braucht |
 |---|---|---|
-| Takten | mehr als 3 Verdichterstarts in einer Stunde oder ein Lauf unter 10 min; höchstens einmal am Tag | Verdichter läuft (Schritt Wärmepumpe); ersatzweise die elektrische Leistung, Lauf ab 300 W |
+| Takten | mehr als 3 Verdichterstarts in einer Stunde oder ein Lauf unter 10 min; höchstens einmal am Tag | Verdichter läuft (Schritt Wärmepumpe); ersatzweise die elektrische Leistung, Lauf ab 300 W (nur mit gemessener Leistung sinnvoll) |
 | Heizstab läuft | Heizstab oder 2. Wärmeerzeuger ist an; dazu, was Energy Hub gerade vorgibt | die beiden Sensoren aus dem Schritt Effizienz und Export |
 | Anheben ohne Wirkung | 45 min angehoben, der Verdichter ist in der Zeit nicht gelaufen und das Warmwasser liegt um mehr als die Hysterese unter dem Soll (ohne Hysterese-Entität 2 K). Nicht im Probebetrieb und nicht, solange die Sperre der Wärmepumpe etwas anderes als „Keine“ zeigt | Verdichter, Warmwasser und Soll |
 | Vorgabe wird überschrieben | die Vorgabe ging in einer Stunde mehr als 2× an der Wärmepumpe verloren und wurde neu gesetzt | Smart Grid oder Parallelverschiebung |

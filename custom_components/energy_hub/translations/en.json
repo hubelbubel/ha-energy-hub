@@ -20,8 +20,8 @@
         "data_description": {
           "ent_outdoor": "Also used for the condition \"do not lower when it is too cold\".",
           "ent_dhw": "Also used for the condition \"do not lower when the hot water is too cold\".",
-          "ent_power_el": "Lets the control take the heat pump out of the surplus and learn how much it draws while running.",
-          "ent_compressor": "For the notifications “short cycling” and “raising without effect”. Without this sensor, an electrical power of 300 W or more counts as running.",
+          "ent_power_el": "Lets the control take the heat pump out of the surplus and learn how much it draws while running. Preferably an electricity meter or current clamp: some heat pumps only calculate their power (Dimplex, register 377). With a compressor sensor the power only counts while it runs.",
+          "ent_compressor": "Whether the heat pump is running: for the electrical power, the learning and the notifications “short cycling” and “raising without effect”. Without this sensor, an electrical power of 300 W or more counts as running.",
           "ent_fault": "Fault code (0 = no fault), a text such as “Kein Fehler” or a binary_sensor. A fault present for 1 min is notified."
         }
       },
@@ -191,13 +191,14 @@
           "ent_energy_el": "Electricity meter of the heat pump",
           "ent_energy_heat": "Heat quantity heating",
           "ent_energy_dhw": "Heat quantity hot water",
-          "ent_energy_env": "Environmental energy",
+          "ent_energy_env": "Electricity use according to the heat pump",
           "ent_heater": "Immersion or flange heater running",
           "ent_second_heat": "Second heat generator running",
           "export_extra": "Further sensors for the history export"
         },
         "data_description": {
-          "ent_energy_el": "Meter reading in kWh, for example from a dedicated electricity meter. Without a meter the electricity is summed from the electrical power.",
+          "ent_energy_el": "Meter reading in kWh, for example from a dedicated electricity meter or a current clamp. If it resets (for example monthly), the export counts on from 0. Without a meter the electricity is summed from the electrical power.",
+          "ent_energy_env": "The heat pump’s own counter, for the export only. For Dimplex registers 334–336, called “environmental energy” in the Dimplex wiki.",
           "ent_energy_heat": "Meter reading in kWh from the heat meter.",
           "export_extra": "For example status codes, setpoints, runtimes or pumps."
         }
@@ -258,8 +259,8 @@
         "data_description": {
           "ent_outdoor": "Also used for the condition \"do not lower when it is too cold\".",
           "ent_dhw": "Also used for the condition \"do not lower when the hot water is too cold\".",
-          "ent_power_el": "Lets the control take the heat pump out of the surplus and learn how much it draws while running.",
-          "ent_compressor": "For the notifications “short cycling” and “raising without effect”. Without this sensor, an electrical power of 300 W or more counts as running.",
+          "ent_power_el": "Lets the control take the heat pump out of the surplus and learn how much it draws while running. Preferably an electricity meter or current clamp: some heat pumps only calculate their power (Dimplex, register 377). With a compressor sensor the power only counts while it runs.",
+          "ent_compressor": "Whether the heat pump is running: for the electrical power, the learning and the notifications “short cycling” and “raising without effect”. Without this sensor, an electrical power of 300 W or more counts as running.",
           "ent_fault": "Fault code (0 = no fault), a text such as “Kein Fehler” or a binary_sensor. A fault present for 1 min is notified."
         }
       },
@@ -429,13 +430,14 @@
           "ent_energy_el": "Electricity meter of the heat pump",
           "ent_energy_heat": "Heat quantity heating",
           "ent_energy_dhw": "Heat quantity hot water",
-          "ent_energy_env": "Environmental energy",
+          "ent_energy_env": "Electricity use according to the heat pump",
           "ent_heater": "Immersion or flange heater running",
           "ent_second_heat": "Second heat generator running",
           "export_extra": "Further sensors for the history export"
         },
         "data_description": {
-          "ent_energy_el": "Meter reading in kWh, for example from a dedicated electricity meter. Without a meter the electricity is summed from the electrical power.",
+          "ent_energy_el": "Meter reading in kWh, for example from a dedicated electricity meter or a current clamp. If it resets (for example monthly), the export counts on from 0. Without a meter the electricity is summed from the electrical power.",
+          "ent_energy_env": "The heat pump’s own counter, for the export only. For Dimplex registers 334–336, called “environmental energy” in the Dimplex wiki.",
           "ent_energy_heat": "Meter reading in kWh from the heat meter.",
           "export_extra": "For example status codes, setpoints, runtimes or pumps."
         }

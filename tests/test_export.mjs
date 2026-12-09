@@ -159,6 +159,16 @@ function scenario() {
   };
 }
 
+test("analyseEfficiency: Stromklemme setzt ihren Zähler zurück", () => {
+  const { data, factors } = scenario();
+  // Zähler steht bei 310 kWh, springt um 10:50 auf 0 (Monatsanfang) und zählt weiter bis 3 kWh
+  data.eEl = [[at(-60), "300"], [at(30), "310"], [at(50), "0"], [at(115), "3"]];
+  const { hourRows } = m.analyseEfficiency(data, factors, T0, at(120));
+  const col = (row, name) => row[m.HOUR_HEADER.indexOf(name)];
+  assert.equal(col(hourRows[0], "strom_zaehler_kwh"), 0); // 0 statt Lücke: zählt ab 0 weiter
+  assert.equal(col(hourRows[1], "strom_zaehler_kwh"), 3);
+});
+
 test("analyseEfficiency: Stundenwerte", () => {
   const { data, factors } = scenario();
   const { hourRows } = m.analyseEfficiency(data, factors, T0, at(120));

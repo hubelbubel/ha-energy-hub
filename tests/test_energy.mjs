@@ -163,12 +163,11 @@ test("powerFindings: ohne Verbrauch keine Aussagen, ohne Batterie keine Batterie
   assert.ok(!found.some((f) => f.title.includes("Batterie")));
 });
 
-test("heatFindings: Taktung, Arbeitszahl, Heizstab, Probebetrieb", () => {
+test("heatFindings: Taktung, Heizstab, Probebetrieb (Arbeitszahl macht die Wärmepumpen-Integration)", () => {
   const base = { days: 7, starts: 35, cycles: 34, meanRunMin: 95, elKwh: 60, heatKwh: 222, heaterMin: 0, draws: 0, drawMin: 0, boostMin: 0, dryRun: false };
   const good = m.heatFindings(base);
   assert.deepEqual(good.map((f) => [f.tone, f.title]), [
     ["good", "Die Wärmepumpe läuft in langen Zügen"],
-    ["good", "Arbeitszahl 3,7"],
   ]);
   assert.ok(good[0].text.includes("5 Starts am Tag") && good[0].text.includes("1 h 35 min"));
 
@@ -176,7 +175,7 @@ test("heatFindings: Taktung, Arbeitszahl, Heizstab, Probebetrieb", () => {
   const tones = Object.fromEntries(bad.map((f) => [f.title, f.tone]));
   assert.equal(tones["Die Regelung läuft im Probebetrieb"], "warn");
   assert.equal(tones["Die Wärmepumpe taktet"], "warn");
-  assert.equal(tones["Arbeitszahl 2,2"], "warn");
+  assert.equal(tones["Arbeitszahl 2,2"], undefined);
   assert.equal(tones["Der Heizstab lief 1 h 15 min"], "warn");
   assert.equal(tones["Der Kamin-Speicher hat mitgeheizt"], "good");
   // Im Probebetrieb wurde nichts angehoben, nur protokolliert
@@ -341,4 +340,15 @@ test("entryTitle: Auffälligkeiten mit eigenem Titel", () => {
   assert.equal(m.entryTitle({ kind: "alert", title: "Takten" }), "Takten");
   assert.equal(m.entryTitle({ kind: "alert" }), "Auffällig");
   assert.equal(m.entryTitle({ kind: "alert_end", title: "Wieder in Ordnung" }), "Wieder in Ordnung");
+});
+
+test("heatPumpPower: Leistung der Wärmepumpe nur bei laufendem Verdichter", () => {
+  // Dimplex rechnet die Leistung nur aus und zeigt im Stillstand 820 W
+  assert.equal(m.heatPumpPower(820, "off"), 0);
+  assert.equal(m.heatPumpPower(2780, "on"), 2780);
+  assert.equal(m.heatPumpPower(2780, "an"), 2780);
+  assert.equal(m.heatPumpPower(820, "unavailable"), 0);
+  // ohne Verdichter-Sensor bleibt der Wert, wie er ist
+  assert.equal(m.heatPumpPower(820, undefined), 820);
+  assert.equal(m.heatPumpPower(null, "on"), null);
 });

@@ -697,6 +697,58 @@ def test_running_heat_pump_counts_as_available_and_its_draw_is_learned():
     asyncio.run(run())
 
 
+def test_heat_pump_power_counts_only_while_the_compressor_runs():
+    """Dimplex rechnet seine Leistung nur aus: im Stillstand 820 W, obwohl die Klemme 50 W misst."""
+
+    async def run():
+        hass, ctrl = make(
+            c.ACT_DRY_RUN, **{c.CONF_ENT_POWER_EL: POWER_EL, c.CONF_ENT_COMPRESSOR: "binary_sensor.wp_verdichter_1"}
+        )
+        hass.states.set("binary_sensor.wp_verdichter_1", "off")
+        hass.states.set(POWER_EL, 820, unit_of_measurement="W")
+        hass.states.set(SURPLUS, 500)
+        await ctrl.async_start()
+        await every_30s(ctrl, 70)
+        state = ctrl.snapshot()["state"]
+        assert state["inputs"]["available_w"] == 500  # kein Schein-Überschuss
+        assert state["learned"]["run_w"] is None and state["learned"]["run_min"] == 0  # nichts gelernt
+        assert ctrl.mode == "normal"
+
+        # Verdichter läuft: jetzt zählt die Leistung und wird gelernt
+        hass.states.set("binary_sensor.wp_verdichter_1", "on")
+        hass.states.set(POWER_EL, 2780)
+        hass.states.set(SURPLUS, -2000)
+        await every_30s(ctrl, 62)
+        state = ctrl.snapshot()["state"]
+        assert state["inputs"]["available_w"] == 780
+        assert state["learned"]["run_w"] == 2800
+
+    asyncio.run(run())
+
+
+def test_learned_draw_is_dropped_when_the_power_source_changes():
+    async def run():
+        hass, ctrl = make(c.ACT_DRY_RUN, **{c.CONF_ENT_POWER_EL: POWER_EL})
+        hass.states.set(POWER_EL, 1200, unit_of_measurement="W")
+        await ctrl.async_start()
+        await every_30s(ctrl, 62)
+        assert ctrl.run_w == 1200
+        await ctrl.async_stop()
+
+        # Neue Quelle (Stromklemme statt Register): Das Gelernte passt nicht mehr
+        clamp = "sensor.wp_klemme_leistung"
+        hass.states.set(clamp, 2780, unit_of_measurement="W")
+        entry = ctrl.entry
+        entry.options = {**entry.options, c.CONF_ENT_POWER_EL: clamp}
+        again = controller_mod.Controller(hass, entry)
+        await again.async_start()
+        await every_30s(again, 1)
+        assert again.run_w is None
+        assert again.snapshot()["state"]["learned"]["run_min"] < 1
+
+    asyncio.run(run())
+
+
 def test_battery_capacity_is_learned_and_lends_its_charge():
     async def run():
         hass, ctrl = make(

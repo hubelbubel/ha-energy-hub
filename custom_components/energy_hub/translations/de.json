@@ -20,8 +20,8 @@
         "data_description": {
           "ent_outdoor": "Wird auch für die Bedingung „nicht absenken, wenn es zu kalt ist“ benutzt.",
           "ent_dhw": "Wird auch für die Bedingung „nicht absenken, wenn das Warmwasser zu kalt ist“ benutzt.",
-          "ent_power_el": "Damit rechnet die Regelung die Wärmepumpe aus dem Überschuss heraus und lernt, wie viel sie im Lauf zieht.",
-          "ent_compressor": "Für die Meldungen „Takten“ und „Anheben ohne Wirkung“. Ohne diesen Sensor zählt eine elektrische Leistung ab 300 W als Lauf.",
+          "ent_power_el": "Damit rechnet die Regelung die Wärmepumpe aus dem Überschuss heraus und lernt, wie viel sie im Lauf zieht. Am besten ein Stromzähler oder eine Stromklemme: Manche Wärmepumpen rechnen ihre Leistung nur aus (Dimplex, Register 377). Mit Verdichter-Sensor zählt die Leistung nur, solange er läuft.",
+          "ent_compressor": "Ob die Wärmepumpe läuft: für die elektrische Leistung, das Lernen und die Meldungen „Takten“ und „Anheben ohne Wirkung“. Ohne diesen Sensor zählt eine elektrische Leistung ab 300 W als Lauf.",
           "ent_fault": "Fehlercode (0 = keine Störung), Text wie „Kein Fehler“ oder ein binary_sensor. Steht eine Störung 1 min an, kommt eine Benachrichtigung."
         }
       },
@@ -191,13 +191,14 @@
           "ent_energy_el": "Stromzähler der Wärmepumpe",
           "ent_energy_heat": "Wärmemenge Heizen",
           "ent_energy_dhw": "Wärmemenge Warmwasser",
-          "ent_energy_env": "Umweltenergie",
+          "ent_energy_env": "Stromverbrauch laut Wärmepumpe",
           "ent_heater": "Heizstab oder Flanschheizung läuft",
           "ent_second_heat": "Zweiter Wärmeerzeuger läuft",
           "export_extra": "Weitere Sensoren für den Verlauf-Export"
         },
         "data_description": {
-          "ent_energy_el": "Zählerstand in kWh, zum Beispiel von einem eigenen Stromzähler. Ohne Zähler wird der Strom aus der elektrischen Leistung aufsummiert.",
+          "ent_energy_el": "Zählerstand in kWh, zum Beispiel von einem eigenen Stromzähler oder einer Stromklemme. Setzt er sich zurück (etwa jeden Monat), zählt der Export ab 0 weiter. Ohne Zähler wird der Strom aus der elektrischen Leistung aufsummiert.",
+          "ent_energy_env": "Eigener Zähler der Wärmepumpe, nur für den Export. Bei Dimplex Register 334–336, im Dimplex-Wiki „Umweltenergie“ genannt.",
           "ent_energy_heat": "Zählerstand in kWh aus dem Wärmemengenzähler.",
           "export_extra": "Zum Beispiel Statuscodes, Sollwerte, Laufzeiten oder Pumpen."
         }
@@ -258,8 +259,8 @@
         "data_description": {
           "ent_outdoor": "Wird auch für die Bedingung „nicht absenken, wenn es zu kalt ist“ benutzt.",
           "ent_dhw": "Wird auch für die Bedingung „nicht absenken, wenn das Warmwasser zu kalt ist“ benutzt.",
-          "ent_power_el": "Damit rechnet die Regelung die Wärmepumpe aus dem Überschuss heraus und lernt, wie viel sie im Lauf zieht.",
-          "ent_compressor": "Für die Meldungen „Takten“ und „Anheben ohne Wirkung“. Ohne diesen Sensor zählt eine elektrische Leistung ab 300 W als Lauf.",
+          "ent_power_el": "Damit rechnet die Regelung die Wärmepumpe aus dem Überschuss heraus und lernt, wie viel sie im Lauf zieht. Am besten ein Stromzähler oder eine Stromklemme: Manche Wärmepumpen rechnen ihre Leistung nur aus (Dimplex, Register 377). Mit Verdichter-Sensor zählt die Leistung nur, solange er läuft.",
+          "ent_compressor": "Ob die Wärmepumpe läuft: für die elektrische Leistung, das Lernen und die Meldungen „Takten“ und „Anheben ohne Wirkung“. Ohne diesen Sensor zählt eine elektrische Leistung ab 300 W als Lauf.",
           "ent_fault": "Fehlercode (0 = keine Störung), Text wie „Kein Fehler“ oder ein binary_sensor. Steht eine Störung 1 min an, kommt eine Benachrichtigung."
         }
       },
@@ -429,13 +430,14 @@
           "ent_energy_el": "Stromzähler der Wärmepumpe",
           "ent_energy_heat": "Wärmemenge Heizen",
           "ent_energy_dhw": "Wärmemenge Warmwasser",
-          "ent_energy_env": "Umweltenergie",
+          "ent_energy_env": "Stromverbrauch laut Wärmepumpe",
           "ent_heater": "Heizstab oder Flanschheizung läuft",
           "ent_second_heat": "Zweiter Wärmeerzeuger läuft",
           "export_extra": "Weitere Sensoren für den Verlauf-Export"
         },
         "data_description": {
-          "ent_energy_el": "Zählerstand in kWh, zum Beispiel von einem eigenen Stromzähler. Ohne Zähler wird der Strom aus der elektrischen Leistung aufsummiert.",
+          "ent_energy_el": "Zählerstand in kWh, zum Beispiel von einem eigenen Stromzähler oder einer Stromklemme. Setzt er sich zurück (etwa jeden Monat), zählt der Export ab 0 weiter. Ohne Zähler wird der Strom aus der elektrischen Leistung aufsummiert.",
+          "ent_energy_env": "Eigener Zähler der Wärmepumpe, nur für den Export. Bei Dimplex Register 334–336, im Dimplex-Wiki „Umweltenergie“ genannt.",
           "ent_energy_heat": "Zählerstand in kWh aus dem Wärmemengenzähler.",
           "export_extra": "Zum Beispiel Statuscodes, Sollwerte, Laufzeiten oder Pumpen."
         }

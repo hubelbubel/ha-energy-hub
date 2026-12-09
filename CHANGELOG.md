@@ -2,6 +2,15 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 0.8.2 – 2026-12-09
+
+- Behoben: Schein-Überschuss durch die elektrische Leistung der Wärmepumpe. Ist „Verdichter läuft“ hinterlegt, zählt die Leistung nur noch, solange der Verdichter läuft. Dimplex rechnet seine Leistung nur aus und zeigte im Stillstand 820 W, während eine Stromklemme 50 W maß; Energy Hub hob deshalb schon bei gut 500 W Einspeisung an.
+- Die Schwelle zum Anheben wird nur noch im Lauf gelernt. Wechselt die Entität für die elektrische Leistung, lernt Energy Hub neu. Nach dem Update wird einmal neu gelernt (30 min Laufzeit), bis dahin gilt die feste Schwelle.
+- Empfehlung: Bei „Elektrische Leistung“ eine Stromklemme oder einen Stromzähler eintragen statt des Werts der Wärmepumpe.
+- Heizleistung, Leistungszahl und Arbeitszahl zeigt Energy Hub nicht mehr; das macht die Integration der Wärmepumpe genauer.
+- Export: Ein Stromzähler, der sich zurücksetzt (etwa eine Stromklemme jeden Monat), zählt ab 0 weiter statt eine Lücke zu lassen. Die Spalte „umweltenergie_zaehler_kwh“ heißt jetzt „stromverbrauch_wp_zaehler_kwh“: Bei Dimplex ist das der Stromverbrauch laut Wärmepumpe.
+- README: neuer Abschnitt „Strom der Wärmepumpe: gemessen oder gerechnet“.
+
 ## 0.8.1 – 2026-12-08
 
 - Passt zur neuen Integration „Dimplex Wärmepumpe“: Smart Grid, Sperre und Status werden auch mit deren Schlüsseln erkannt (`boost`, `strong_boost`, `regenerative`, `hot_water`). Die gespeicherten Einstellungen mit den deutschen Namen des YAML-Packages müssen dafür nicht geändert werden.

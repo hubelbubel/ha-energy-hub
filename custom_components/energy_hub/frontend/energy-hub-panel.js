@@ -454,7 +454,7 @@ export const HOUR_HEADER = [
   "warmwasser_c", "warmwasser_soll_c", "verdichter_min", "verdichter_starts", "status_min",
   "heizstab_min", "zweiter_waermeerzeuger_min", "strom_aus_leistung_kwh", "waerme_aus_leistung_kwh",
   "strom_zaehler_kwh", "waerme_heizen_zaehler_kwh", "waerme_warmwasser_zaehler_kwh",
-  "umweltenergie_zaehler_kwh", "pv_ueberschuss_kwh", "netzbezug_kwh", "angehoben_min", "stark_angehoben_min", "abgesenkt_min",
+  "stromverbrauch_wp_zaehler_kwh", "pv_ueberschuss_kwh", "netzbezug_kwh", "angehoben_min", "stark_angehoben_min", "abgesenkt_min",
   "speicher_c", "kamin_c", "kamin_min", "speicher_bereit_min", "sperre_regenerativ_min", "speicher_entnahmen",
 ];
 export const DRAW_HEADER = [
@@ -653,7 +653,9 @@ export function analyseEfficiency(data, factors, t0, tEnd, step = 3600e3, opts =
   const delta = (b, key) => {
     const end = hours[b].end[key];
     const before = b > 0 ? hours[b - 1].end[key] ?? hours[b].first[key] : hours[b].first[key];
-    return end === undefined || before === undefined || end < before ? null : end - before;
+    if (end === undefined || before === undefined) return null;
+    // Zähler auf 0 zurückgesetzt (etwa eine Stromklemme jeden Monat): zählt ab 0 weiter.
+    return end < before ? end : end - before;
   };
   const kwh = (wh) => (wh === null ? null : wh / 1000);
   const min = (ms) => (ms === null ? null : minutes(ms));
@@ -758,6 +760,17 @@ export function counterPower(rows, t0, step, n, factor = 1) {
     for (let b = Math.max(0, a); b <= Math.min(n - 1, z); b++) out[b] = (out[b] ?? 0) + share;
   }
   return out.map((kwh) => (kwh === null ? null : (kwh * 3.6e9) / step));
+}
+
+/**
+ * Was die Wärmepumpe gerade zieht, wie die Regelung es rechnet: Mit Verdichter-Sensor zählt
+ * die Leistung nur, solange er läuft. Manche Wärmepumpen (Dimplex, Register 377) rechnen ihre
+ * Leistung nur aus und zeigen im Stillstand weiter mehrere Hundert Watt.
+ */
+export function heatPumpPower(powerW, compressorState) {
+  if (powerW === null || powerW === undefined) return null;
+  if (compressorState === undefined) return powerW;
+  return ["on", "true", "an", "1"].includes(String(compressorState).toLowerCase()) ? powerW : 0;
 }
 
 /**
@@ -1050,12 +1063,8 @@ export function heatFindings(agg) {
       out.push({ tone: "info", area: "Wärme", title: `Verdichter: ${perDay} Starts am Tag`, text });
     }
   }
-  if (agg.elKwh >= 2 && agg.heatKwh > 0) {
-    const cop = agg.heatKwh / agg.elKwh;
-    const text = `${kwh(agg.heatKwh)} Wärme aus ${kwh(agg.elKwh)} Strom, berechnet aus den Leistungs-Sensoren der Wärmepumpe. Heizen und Warmwasser zusammen.`;
-    out.push({ tone: cop >= 3.5 ? "good" : cop < 2.5 ? "warn" : "info", area: "Wärme",
-      title: `Arbeitszahl ${nf1.format(cop)}`, text });
-  }
+  // Leistungs- und Arbeitszahl rechnet die Integration der Wärmepumpe (etwa „Dimplex
+  // Wärmepumpe“): Heizleistung und Wärmemengen sind dort bekannt, hier nur Rechenwerte.
   if (agg.heaterMin > 0) {
     out.push({ tone: "warn", area: "Wärme", title: `Der Heizstab lief ${fmtDur(agg.heaterMin)}`,
       text: "Ein Heizstab macht aus einer Kilowattstunde Strom nur eine Kilowattstunde Wärme. Läuft er regelmäßig, lohnt ein Blick auf Warmwasser-Sollwert und Bivalenzpunkt." });
@@ -2516,8 +2525,7 @@ class EnergyHubPanel extends HTMLElement {
     }
     if (cfg.ent_forecast_today) items.push(["Prognose Rest heute", fmtKwh(st.inputs.forecast_kwh)]);
     if (cfg.ent_forecast_tomorrow) items.push(["Prognose morgen", fmtKwh(st.inputs.forecast_tomorrow_kwh)]);
-    const el = this._value("ent_power_el", "power");
-    const heat = this._value("ent_power_heat", "power");
+    const el = heatPumpPower(this._value("ent_power_el", "power"), cfg.ent_compressor ? this._state("ent_compressor")?.state : undefined);
     if (cfg.ent_power_el) items.push(["Strom Wärmepumpe", fmtKw(el)]);
     const sup = this._wpSupply?.day === this._day ? this._wpSupply : null;
     if (sup && isNum(sup.wp) && sup.wp > 0) {
@@ -2528,10 +2536,6 @@ class EnergyHubPanel extends HTMLElement {
         items.push([`Beim Anheben ${this._dayWord()}`, `${nf1.format(r.wp)} kWh`,
           `${fmtPct(clamp01(r.pv / r.wp))} vom Dach, ${fmtDur(r.min)} angehoben${st.dry_run ? " (nur im Probebetrieb)" : ""}`]);
       }
-    }
-    if (cfg.ent_power_heat) items.push(["Heizleistung", fmtKw(heat)]);
-    if (isNum(el) && isNum(heat) && el >= 200 && heat > 0) {
-      items.push(["Leistungszahl", nf1.format(heat / el), "Wärme je Strom, Momentanwert"]);
     }
     const live = this._liveAux();
     if (cfg.ent_storage) {
@@ -4981,7 +4985,7 @@ class EnergyHubPanel extends HTMLElement {
     num("strom_zaehler_kwh", cfg.ent_energy_el, energy(cfg.ent_energy_el), "kWh");
     num("waerme_heizen_zaehler_kwh", cfg.ent_energy_heat, energy(cfg.ent_energy_heat), "kWh");
     num("waerme_warmwasser_zaehler_kwh", cfg.ent_energy_dhw, energy(cfg.ent_energy_dhw), "kWh");
-    num("umweltenergie_zaehler_kwh", cfg.ent_energy_env, energy(cfg.ent_energy_env), "kWh");
+    num("stromverbrauch_wp_zaehler_kwh", cfg.ent_energy_env, energy(cfg.ent_energy_env), "kWh");
     num("speicher_c", cfg.ent_storage, 1, "°C");
     num("kamin_c", cfg.ent_fireplace, 1, "°C");
     plan.push({ name: "kamin_status", id: cfg.ent_fireplace_status, type: "text" });

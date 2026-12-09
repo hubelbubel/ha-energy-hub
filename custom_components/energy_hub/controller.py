@@ -323,6 +323,7 @@ class Controller:
             # Gelerntes: Leistung der Wärmepumpe im Lauf (W, Minuten Laufzeit), Kapazität des Akkus
             "run_w": None,
             "run_min": 0.0,
+            "run_entity": None,
             "battery_kwh": None,
             "battery_n": 0,
             # Warmwasser nachladen: läuft seit, Hysterese vorher, Tag und Zeitpunkt des letzten Starts
@@ -436,7 +437,7 @@ class Controller:
             if o[c.CONF_SURPLUS_SIGN] == c.SIGN_EXPORT_NEGATIVE:
                 surplus = -surplus
             charge = (self._charge_w() if self.off_without_battery else None) or 0.0
-            heat_pump = self._power_w(c.CONF_ENT_POWER_EL) or 0.0
+            heat_pump = self._heat_pump_w() or 0.0
             values = {
                 "surplus": surplus,
                 "balance": surplus + charge,
@@ -459,13 +460,35 @@ class Controller:
             out[key] = window_mean(self._samples[key], now, smoothing, gap) if used[key] else None
         return out
 
+    def _heat_pump_w(self) -> float | None:
+        """Was die Wärmepumpe gerade zieht, in W.
+
+        Ist ein Verdichter-Sensor hinterlegt, zählt die Leistung nur, solange er läuft. Manche
+        Wärmepumpen rechnen ihre elektrische Leistung nur aus (Dimplex: Register 377), und der
+        Wert fällt bei stehendem Verdichter nicht auf 0; an einer Anlage waren es 820 W, während
+        eine Stromklemme 50 W maß. Das täuschte Überschuss vor. Auch ein Heizstab, der ohne
+        Verdichter läuft, ist so kein Strom „für die Wärmepumpe übrig“.
+        """
+        power = self._power_w(c.CONF_ENT_POWER_EL)
+        if power is None:
+            return None
+        if self.options.get(c.CONF_ENT_COMPRESSOR) and self._on_off(c.CONF_ENT_COMPRESSOR) is not True:
+            return 0.0
+        return power
+
     def _learn(self, now: datetime) -> None:
         """Lernt die Leistung der Wärmepumpe im Lauf und die Kapazität des Akkus."""
         last, self._learn_at = self._learn_at, now
         dt_min = 0.0 if last is None else min(1.0, max(0.0, (now - last).total_seconds() / 60))
         data = self._data
+        entity = self.options.get(c.CONF_ENT_POWER_EL)
+        if data.get("run_entity") != entity:
+            # Andere Quelle für die Leistung: das bisher Gelernte passt nicht mehr dazu.
+            if data.get("run_w") is not None:
+                _LOGGER.info("Leistung der Wärmepumpe kommt jetzt von %s, gelernte Schwelle verworfen", entity)
+            data["run_w"], data["run_min"], data["run_entity"] = None, 0.0, entity
         data["run_w"], data["run_min"] = learn_run_power(
-            data.get("run_w"), float(data.get("run_min") or 0.0), self._power_w(c.CONF_ENT_POWER_EL), dt_min
+            data.get("run_w"), float(data.get("run_min") or 0.0), self._heat_pump_w(), dt_min
         )
         soc = self._number(c.CONF_ENT_BATTERY_SOC)[0]
         self._segment, estimate = capacity_step(self._segment, now, soc, self._charge_w())
