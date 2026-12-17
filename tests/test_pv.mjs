@@ -275,3 +275,12 @@ test("pvEnergy: Leistung im 5-Minuten-Raster zu kWh, Lücken zählen nicht", () 
   near(m.pvEnergy([1200, 1200, 1200], 1, 1, STEP), 0.1);
   near(m.pvEnergy([1200, 1200], 0, 9, STEP), 0.2);
 });
+
+test("pvTileReading zeigt auf den Kacheln Leistung, Spannung oder Strom", () => {
+  const p = { power: 287.4, vin: 34.56, current: 8.31 };
+  assert.deepEqual(m.pvTileReading(p), { value: 287.4, text: "287", unit: "W" });
+  assert.deepEqual(m.pvTileReading(p, "voltage_in"), { value: 34.56, text: "34,6", unit: "V" });
+  assert.deepEqual(m.pvTileReading(p, "current"), { value: 8.31, text: "8,3", unit: "A" });
+  assert.deepEqual(m.pvTileReading({ power: 0, vin: null }, "voltage_in"), { value: null, text: "–", unit: "V" });
+  assert.deepEqual(m.PV_TILE_METRICS.map((x) => x.label), ["W", "V", "A"]);
+});

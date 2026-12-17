@@ -1267,6 +1267,24 @@ export function pvDayWindow(total, t0, step, now, minW = PV_LIMITS.dayLitW) {
   return { day: lt ? "today" : "yesterday", from: from.getTime(), to: to.getTime(), i0, last };
 }
 
+/** Was die Kacheln „Paneele“ zeigen können: Schlüssel der Optimierer-Sensoren, Knopf, Einheit. */
+export const PV_TILE_METRICS = [
+  { key: "power", label: "W", unit: "W" },
+  { key: "voltage_in", label: "V", unit: "V" },
+  { key: "current", label: "A", unit: "A" },
+];
+
+/**
+ * Wert einer Kachel: { value, text, unit } für die gewählte Messgröße.
+ * p: { power, vin, current } wie aus dem Zustand oder von der Zeitleiste.
+ */
+export function pvTileReading(p, metric = "power") {
+  const value = { power: p.power, voltage_in: p.vin, current: p.current }[metric] ?? null;
+  const unit = (PV_TILE_METRICS.find((m) => m.key === metric) || PV_TILE_METRICS[0]).unit;
+  if (!isNum(value)) return { value: null, text: "–", unit };
+  return { value, text: metric === "power" ? nf0.format(value) : nf1.format(value), unit };
+}
+
 /** Raster unter dem Finger; f ist die Stelle auf der Zeitleiste von 0 bis 1. Nie vor i0 und nie nach dem letzten Wert. */
 export function pvDayIndex(win, t0, step, f) {
   const t = win.from + Math.min(1, Math.max(0, f)) * (win.to - win.from);
@@ -3500,6 +3518,7 @@ class EnergyHubPanel extends HTMLElement {
     this._pvRange = 24;
     this._pvView = "system";
     this._pvMetric = "power";
+    this._pvTileMetric = "power"; // was die Kacheln zeigen: Leistung, Spannung oder Strom
     this._pvSel = new Map(); // Label -> Farbplatz 1 bis PANEL_SLOTS; die Farbe bleibt beim Paneel
     this._pvGrid = {}; // gespeicherte Plätze im Raster {Label: [Zeile, Spalte]}; leer: nach String gruppiert
     this._pvArrange = false;
@@ -3519,6 +3538,8 @@ class EnergyHubPanel extends HTMLElement {
     // Zeitleiste unter den Kacheln: Wischen zeigt die Paneele zu jeder Uhrzeit, Loslassen wieder jetzt
     this._pvScrubAt = null; // Beginn des gezeigten 5-Minuten-Rasters, null: jetzt
     $.vTilesHead = h("h2", {}, "Paneele jetzt");
+    $.vTileMetric = segmented("Wert auf den Kacheln", PV_TILE_METRICS.map((m) => [m.key, m.label]), this._pvTileMetric,
+      (metric) => this._pvSetTileMetric(metric));
     $.vDayWhen = h("span", {});
     $.vDayValue = h("b", {});
     $.vDayHint = h("small", {}, "darüberfahren zeigt frühere Werte");
@@ -3568,7 +3589,7 @@ class EnergyHubPanel extends HTMLElement {
       h("section", { class: "lage" },
         h("div", {}, $.vHeadline, $.vSub, $.vFault, $.vNote),
         ($.vTilesWrap = h("div", { hidden: true },
-          h("div", { class: "sheet-head" }, $.vTilesHead, $.vResetBtn, $.vArrangeBtn),
+          h("div", { class: "sheet-head" }, $.vTilesHead, $.vTileMetric, $.vResetBtn, $.vArrangeBtn),
           $.vArrangeNote, $.vTiles, $.vDay))),
       ($.vFactsSec = h("section", { class: "by-day" }, $.vFacts)),
       ($.vSheet = h("section", { class: "sheet by-day" },
@@ -3699,6 +3720,7 @@ class EnergyHubPanel extends HTMLElement {
     $.vArrangeBtn.setAttribute("aria-pressed", String(arrange));
     $.vResetBtn.hidden = !(arrange && saved);
     $.vArrangeNote.hidden = !arrange;
+    $.vTileMetric.hidden = arrange;
     if (arrange) this._pvScrubEnd();
     $.vDay.hidden = arrange || !this._pvDay;
     $.vDay.style.maxWidth = "";
@@ -3971,22 +3993,40 @@ class EnergyHubPanel extends HTMLElement {
    * at: Uhrzeit als Text, wenn die Werte von der Zeitleiste stammen; null für jetzt.
    */
   _pvPaintTiles(strings, at = null) {
-    const max = Math.max(1, ...strings.flatMap((s) => s.members.map((p) => (isNum(p.power) ? p.power : 0))));
+    const metric = this._pvTileMetric;
+    const max = Math.max(metric === "power" ? 1 : 0.1,
+      ...strings.flatMap((s) => s.members.map((p) => pvTileReading(p, metric).value ?? 0)));
     for (const s of strings) {
       for (const p of s.members) {
         const ref = this._tiles?.get(p.label);
         if (!ref) continue;
+        const r = pvTileReading(p, metric);
         // Einheit extra, damit sie auf sehr schmalen Kacheln wegfallen kann
-        ref.value.replaceChildren(...(isNum(p.power) ? [nf0.format(p.power), h("small", { class: "u" }, " W")] : ["–"]));
-        ref.fill.style.height = `${((isNum(p.power) ? p.power : 0) / max) * 100}%`;
+        ref.value.replaceChildren(...(r.value !== null ? [r.text, h("small", { class: "u" }, ` ${r.unit}`)] : ["–"]));
+        ref.fill.style.height = `${(Math.max(0, r.value ?? 0) / max) * 100}%`;
         const lit = s.median >= 50;
         ref.btn.classList.toggle("off", lit && !(p.power > PV_LIMITS.dropoutW));
         ref.btn.classList.toggle("low", lit && p.power > PV_LIMITS.dropoutW && p.power < 0.8 * s.median);
-        const details = at ? `um ${at}` : [isNum(p.vin) && `${nf1.format(p.vin)} V`, isNum(p.current) && `${nf1.format(p.current)} A`,
-          isNum(p.temp) && fmtC(p.temp), isNum(p.today) && `heute ${fmtKwh(p.today)}`].filter(Boolean).join(", ");
-        ref.btn.title = at ? `${p.label} ${details}: ${fmtW(p.power)}` : `${p.label}${details ? `: ${details}` : ""}`;
+        const electric = [isNum(p.vin) && `${nf1.format(p.vin)} V`, isNum(p.current) && `${nf1.format(p.current)} A`];
+        const details = at ? `um ${at}` : [...electric, isNum(p.temp) && fmtC(p.temp), isNum(p.today) && `heute ${fmtKwh(p.today)}`]
+          .filter(Boolean).join(", ");
+        const atValues = [fmtW(p.power), ...electric].filter(Boolean).join(", ");
+        ref.btn.title = at ? `${p.label} ${details}: ${atValues}` : `${p.label}${details ? `: ${details}` : ""}`;
         ref.btn.setAttribute("aria-label", `Paneel ${p.label}, ${fmtW(p.power)}${details ? `, ${details}` : ""}`);
       }
+    }
+  }
+
+  /** Kacheln auf Leistung, Spannung oder Strom; die Werte für die Zeitleiste werden bei Bedarf nachgeladen. */
+  async _pvSetTileMetric(metric) {
+    this._pvTileMetric = metric;
+    if (this._pvScrubAt === null) this._renderPv();
+    const set = this._pv48;
+    if (metric === "power" || !set || set.panels[metric]) return;
+    try {
+      await this._pvLoadPanelMetric(set, metric);
+    } catch (_err) {
+      // ohne Verlauf zeigt die Zeitleiste „–“ auf den Kacheln, die aktuellen Werte bleiben
     }
   }
 
@@ -4090,9 +4130,11 @@ class EnergyHubPanel extends HTMLElement {
     const clock = `${tfTime.format(new Date(this._pvScrubAt))} Uhr`;
     const w = this._pvDayWord(day);
     const at = w === "heute" ? "" : `${w} `;
-    const powers = set.panels.power;
+    const val = (metric, label) => set.panels[metric]?.get(label)?.[b] ?? null;
     this._pvPaintTiles(this._pvStrings().map((s) => {
-      const members = s.panels.map((label) => ({ label, power: powers?.get(label)?.[b] ?? null }));
+      const members = s.panels.map((label) => ({
+        label, power: val("power", label), vin: val("voltage_in", label), current: val("current", label),
+      }));
       return { members, median: median(members.map((p) => p.power)) };
     }), clock);
     $.vTiles.classList.add("past");
@@ -4225,8 +4267,10 @@ class EnergyHubPanel extends HTMLElement {
     }
     const day = this._day;
     const metrics = this._pvView === "panels" ? [this._pvMetric] : [];
+    // die Zeitleiste braucht die Messgröße der Kacheln, auch wenn der Verlauf etwas anderes zeigt
+    const tile = this._pvTileMetric !== "power" ? [this._pvTileMetric] : [];
     try {
-      const set = await this._pvSet(48, 300e3, "5minute", metrics, day);
+      const set = await this._pvSet(48, 300e3, "5minute", [...new Set([...metrics, ...tile])], day);
       const week = this._pvRange === 168 ? await this._pvSet(168, 3600e3, "hour", metrics, day) : null;
       if (day !== this._day) return; // inzwischen ein anderer Tag gewählt
       this._pv48 = set;
@@ -4260,18 +4304,22 @@ class EnergyHubPanel extends HTMLElement {
   async _pvLoadMetric() {
     const set = this._pvRange === 168 ? this._pvWeek : this._pv48;
     if (!set || this._pvView !== "panels" || set.panels[this._pvMetric]) return;
-    const metric = this._pvMetric;
-    const panels = this._pvLayout?.panels || [];
-    const ids = panels.map((p) => p.entities[metric]).filter(Boolean);
     this.$.vPlots.classList.add("loading");
     try {
-      const grids = await this._grids(ids, set.t0, set.t1, set.step, set.n, set.period);
-      set.panels[metric] = new Map(panels.map((p) => [p.label, grids[p.entities[metric]] || new Array(set.n).fill(null)]));
+      await this._pvLoadPanelMetric(set, this._pvMetric);
     } catch (err) {
       this.$.vPlots.replaceChildren(h("p", { class: "empty" }, `Die Werte der Paneele konnten nicht geladen werden: ${err?.message || err}`));
     } finally {
       this.$.vPlots.classList.remove("loading");
     }
+  }
+
+  /** Eine Messgröße aller Paneele ins Raster set laden. */
+  async _pvLoadPanelMetric(set, metric) {
+    const panels = this._pvLayout?.panels || [];
+    const ids = panels.map((p) => p.entities[metric]).filter(Boolean);
+    const grids = await this._grids(ids, set.t0, set.t1, set.step, set.n, set.period);
+    set.panels[metric] = new Map(panels.map((p) => [p.label, grids[p.entities[metric]] || new Array(set.n).fill(null)]));
   }
 
   /**
