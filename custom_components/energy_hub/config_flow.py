@@ -105,13 +105,6 @@ FIELDS: dict[str, list[tuple[str, Any, bool]]] = {
         (c.CONF_ENT_FORECAST_TOMORROW, _entity("sensor"), False),
     ],
     STEP_INVERTER: [
-        (c.CONF_ENT_INV_STATUS, _entity("sensor"), False),
-        (c.CONF_ENT_MPPT1_POWER, _entity("sensor"), False),
-        (c.CONF_ENT_MPPT1_VOLTAGE, _entity("sensor"), False),
-        (c.CONF_ENT_MPPT1_CURRENT, _entity("sensor"), False),
-        (c.CONF_ENT_MPPT2_POWER, _entity("sensor"), False),
-        (c.CONF_ENT_MPPT2_VOLTAGE, _entity("sensor"), False),
-        (c.CONF_ENT_MPPT2_CURRENT, _entity("sensor"), False),
         (c.CONF_ENT_PV_ENERGY_TODAY, _entity("sensor"), False),
         (c.CONF_ENT_PV_ENERGY_TOTAL, _entity("sensor"), False),
         (c.CONF_ENT_LOAD_ENERGY_TODAY, _entity("sensor"), False),
@@ -120,9 +113,6 @@ FIELDS: dict[str, list[tuple[str, Any, bool]]] = {
         (c.CONF_ENT_IMPORT_ENERGY_TOTAL, _entity("sensor"), False),
         (c.CONF_ENT_EXPORT_ENERGY_TODAY, _entity("sensor"), False),
         (c.CONF_ENT_EXPORT_ENERGY_TOTAL, _entity("sensor"), False),
-        (c.CONF_ENT_GRID_FREQUENCY, _entity("sensor"), False),
-        (c.CONF_TIGO_MPPT1, selector.TextSelector(), False),
-        (c.CONF_TIGO_MPPT2, selector.TextSelector(), False),
     ],
     STEP_STORAGE: [
         (c.CONF_ENT_STORAGE, _entity("sensor"), False),

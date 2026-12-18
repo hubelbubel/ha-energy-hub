@@ -20,9 +20,11 @@ Entstanden für ein Haus mit Dimplex-Wärmepumpe (Modbus RTU), wasserführendem 
 
 ![Übersicht mit Beispieldaten](docs/uebersicht.png)
 
-Die Bilder zeigen erfundene Beispieldaten aus `dev/preview.html`. Weitere: [Strom](docs/strom.png), [PV](docs/pv.png), [Wärme hell](docs/panel-hell.png), [Wärme dunkel](docs/panel-dunkel.png).
+Die Bilder zeigen erfundene Beispieldaten aus `dev/preview.html`. Weitere: [Strom](docs/strom.png), [Wärme hell](docs/panel-hell.png), [Wärme dunkel](docs/panel-dunkel.png).
 
-## Die vier Bereiche
+## Die drei Bereiche
+
+Unten schwebt die Reiterleiste mit Übersicht, Strom und Wärme; direkt öffnen etwa mit `/energy-hub?tab=heat`. Das Panel ist dunkel im Design „Anthrazit & Gold“, hell nur, wenn Home Assistant hell eingestellt ist. Paneele, Wechselrichter und Auswertung der PV-Anlage zeigt seit 1.0 die Integration [Solar](https://github.com/hubelbubel/ha-solar); im Bereich Strom führt „Solar öffnen“ dorthin.
 
 **Übersicht**
 
@@ -41,36 +43,23 @@ Die Tageswerte (Netzbezug, Einspeisung, Erzeugung, Batterie, „woher und wohin�
 
 | Größe | Zuerst | Sonst |
 |---|---|---|
-| Netzbezug, Einspeisung, PV-Erzeugung | Zähler aus dem Schritt Strom | Zähler „heute“, dann „gesamt“ aus dem Schritt Wechselrichter |
+| Netzbezug, Einspeisung, PV-Erzeugung | Zähler aus dem Schritt Strom | Zähler „heute“, dann „gesamt“ aus dem Schritt Zähler des Wechselrichters |
 | Batterie geladen, entladen | Zähler aus dem Schritt Strom | Leistung der Batterie |
 
 Unter dem Wert steht „laut Zähler“. Hat ein Leistungs-Sensor einen aktuellen Wert, aber keinen Verlauf (etwa weil er vom Recorder ausgeschlossen ist), weist der Bereich Strom darauf hin; ohne Zähler bleiben die Tageswerte dann leer. Verläufe im 5-Minuten-Raster und die Auswertung der Woche rechnen weiter mit der Leistung.
 
-**PV** – Wechselrichter und Tigo-Optimierer zusammen, nur Anzeige.
-
-- was das Dach gerade liefert, wie viel heute erzeugt wurde, ob sich alle Optimierer melden und welches Paneel gerade zurückfällt
-- „Paneele jetzt“: eine Kachel je Optimierer mit aktueller Leistung, umschaltbar auf Spannung (V) oder Strom (A); ein Klick hebt das Paneel im Verlauf hervor. Mit „Anordnen“ liegen die Kacheln so wie die Module auf dem Dach
-- Zeitleiste unter den Kacheln: die Leistung der Anlage über den Tag. Wer mit dem Finger darüber wischt oder mit der Maus darüberfährt, sieht auf den Kacheln die Leistung, Spannung oder den Strom jedes Paneels zu dieser Uhrzeit; beim Loslassen zeigen sie wieder die aktuellen Werte
-- Kennwerte: Erzeugung heute (Wechselrichter, darunter die Optimierer), Spitze, Eigenverbrauch, Hausverbrauch, Spannung und Strom je MPPT, Status des Wechselrichters, Optimierer
-- Verlauf über 24 Stunden, 48 Stunden oder 7 Tage, umschaltbar:
-  - Anlage: Leistung am Wechselrichter gegen die Summe der Optimierer, Spannung am MPPT gegen die Summe der Ausgangsspannungen, Strom je MPPT
-  - Paneele: Leistung, Spannung, Strom oder Temperatur aller Paneele; die übrigen grau, bis zu sieben farbig hervorgehoben, dazu der Median
-- Wechselrichter und Optimierer im Vergleich, je String: jetzt und heute
-- Paneele heute: Ertrag je Paneel und Anteil am Median im String
-- Auswertung der letzten 7 Tage und Export
-
 **Wärme** – Lage der Heizung mit Anlagenschema, Verlauf, Logbuch, Regeln, Handbetrieb und Export. Alles Weitere dazu steht unten.
 
-**Tagesleiste** – unten in allen Bereichen, am unteren Rand angeheftet. Sie zeigt den Tag, um den es geht, etwa „Dienstag, 17. November, vor 3 Tagen“. Die Pfeile gehen einen Tag zurück oder vor, „Heute“ springt zurück. Wo in dieser Anleitung „heute“ steht, gilt an einem früheren Tag dieser Tag: Die Überschriften heißen dann etwa „Verbrauch gestern“ oder „Paneele am 17. November“.
+**Gezeigter Tag** – oben im Kopf, in allen Bereichen. Er zeigt den Tag, um den es geht, etwa „Di., 17.11.“ mit „vor 3 Tagen“ darunter. Die Pfeile gehen einen Tag zurück oder vor, „Heute“ springt zurück. Wo in dieser Anleitung „heute“ steht, gilt an einem früheren Tag dieser Tag: Die Überschriften heißen dann etwa „Verbrauch gestern“.
 
 | Fall | Verhalten |
 |---|---|
-| Was dem Tag folgt | Übersicht: Satz zur Autarkie, Strombilanz, Kennwerte, Stunde für Stunde. Strom: Kennwerte, Verlauf, Verbraucher. PV: Zeitleiste, Erzeugung, Spitze, Eigenverbrauch, Hausverbrauch, Tageswerte im Vergleich, Paneele. Wärme: Verlauf und „Wärme aus dem Speicher“ |
-| Was live bleibt | alles, was „jetzt“ oder „gerade“ zeigt: Leistung im Haus und auf dem Dach, „Strom jetzt“, Kacheln „Paneele jetzt“, MPPT, Status des Wechselrichters, Lage und Kennwerte der Heizung, Bedienung, Logbuch |
+| Was dem Tag folgt | Übersicht: Satz zur Autarkie, Strombilanz, Kennwerte, Stunde für Stunde. Strom: Kennwerte, Verlauf, Verbraucher. Wärme: Verlauf und „Wärme aus dem Speicher“ |
+| Was live bleibt | alles, was „jetzt“ oder „gerade“ zeigt: Leistung im Haus und auf dem Dach, „Strom jetzt“, Lage und Kennwerte der Heizung, Bedienung, Logbuch |
 | Was gleich bleibt | die Auswertung der letzten 7 Tage, immer bis jetzt |
 | Verlauf an einem früheren Tag | „24 Stunden“ ist der Tag selbst, „48 Stunden“ der Tag mit dem Tag davor, „7 Tage“ die sieben Tage bis zu ihm. Heute reicht der Verlauf wie bisher bis jetzt |
 | „Tag danach“ und „Heute“ | heute ausgegraut |
-| „Tag davor“ | ausgegraut am ersten Tag, für den die Langzeitstatistik von Home Assistant Werte hat. Gefragt werden die ersten vier hinterlegten von Netz, PV-Anlage, Außentemperatur und PV-Überschuss (sonst Haus, MPPT 1, Vorlauf, Strom der Wärmepumpe), einmal beim ersten Schritt zurück. Ohne Statistik gehen zehn Tage zurück |
+| „Tag davor“ | ausgegraut am ersten Tag, für den die Langzeitstatistik von Home Assistant Werte hat. Gefragt werden die ersten vier hinterlegten von Netz, PV-Anlage, Außentemperatur und PV-Überschuss (sonst Haus, Vorlauf, Strom der Wärmepumpe), einmal beim ersten Schritt zurück. Ohne Statistik gehen zehn Tage zurück |
 | Ältere Tage | Home Assistant hebt Verlauf und 5-Minuten-Werte von sich aus zehn Tage auf (`purge_keep_days`), die Stundenwerte dauerhaft. Davor kommen Tageswerte und Verläufe aus den Stundenwerten und sind gröber; Zähler in kWh gelten weiter. Was nur im Verlauf steht, fehlt dann: Eingriffe, „Speicher liefert“, „Wärme aus dem Speicher“ |
 | Laden | die Werte des vorigen Tages bleiben blass stehen, bis die neuen da sind. Ein früherer Tag wird nicht alle fünf Minuten neu geladen |
 
@@ -96,78 +85,9 @@ Die Wärmepumpe kommt aus dem Schritt „Wärmepumpe“ (elektrische Leistung).
 - Die Werte von heute hinken bis zu zehn Minuten nach, weil Home Assistant die Statistik in 5-Minuten-Blöcken schreibt.
 - Sensoren ohne Statistik (ohne `state_class: measurement`) werden aus dem Verlauf gelesen; das ist langsamer.
 
-## PV: Wechselrichter und Optimierer
+## PV: jetzt in Solar
 
-Im Schritt „Wechselrichter“ wählst du die Sensoren deines Wechselrichters. Alles ist freiwillig; was fehlt, wird im Bereich PV weggelassen.
-
-| Einstellung | Hinweis |
-|---|---|
-| Status des Wechselrichters | Text oder Code. Die Codes 0 bis 7 von ZCS Azzurro und Sofar (Register 1028) werden übersetzt: 0 wartet, 1 prüft, 2 am Netz, 3 Notstrom, 4 behebbarer Fehler, 5 dauerhafter Fehler, 6 Update, 7 Selbstladung |
-| MPPT 1 und 2: Leistung, Spannung, Strom | Leistung leer lassen, dann wird sie aus Spannung mal Strom berechnet |
-| Erzeugung, Hausverbrauch, Netzbezug, Einspeisung | Zähler des Wechselrichters in kWh, je „heute“ und „gesamt“ |
-| Netzfrequenz | Anzeige und Export |
-| Tigo-String an MPPT 1 und 2 | Name des Strings wie in tigo_rs485, zum Beispiel `A`. Leer: Ein einziger String gehört zu MPPT 1, zwei Strings bei zwei MPPTs in ihrer Reihenfolge |
-
-Die Vorschläge passen zu einer Modbus-Konfiguration für ZCS Azzurro HYD mit Entitäten wie `sensor.pv_power` (Register 1414, Leistung an PV1), `sensor.azzurro_pv1_spannung` und `sensor.pv_generation_today`. Wer Energy Hub schon eingerichtet hatte, bekommt sie beim ersten Öffnen des Schritts eingetragen, soweit es die Entitäten gibt.
-
-Die **Gesamtleistung** kommt aus „Leistung der PV-Anlage“ im Schritt Strom, sonst aus der Summe der MPPTs.
-
-Die **Optimierer** findet das Panel selbst, wenn die Integration [tigo_rs485](https://github.com/Zwer2k/ha-tigo-rs485) eingerichtet ist. Gelesen wird das Entitätsregister, nicht die Namen der Entitäten: Umbenennen stört also nicht. Es zählen nur Optimierer mit Label; der String kommt aus deren Einstellungen (sonst aus dem Label, A1 gehört zu A). Die Werte stammen aus der Statistik von Home Assistant, für 24 und 48 Stunden in 5-Minuten-Schritten, für 7 Tage als Stundenwerte.
-
-**Anordnen:** Solange nichts angeordnet ist, stehen die Kacheln nach String sortiert. Mit „Anordnen“ erscheint ein Raster mit einem freien Rand rundherum; zu Beginn stehen darin acht Kacheln je Zeile, jeder String in eigenen Zeilen. Jede Kachel lässt sich mit Maus oder Finger in ein Feld ziehen und rastet dort ein. Auf einem belegten Feld tauschen zwei Kacheln die Plätze. Mit der Tastatur geht es auch: Kachel wählen, dann Pfeiltasten. Lücken innerhalb der Anordnung bleiben stehen, etwa für ein Dachfenster.
-
-| Fall | Verhalten |
-|---|---|
-| Speichern | sofort nach jedem Zug, in Home Assistant; gilt für alle Benutzer und Geräte |
-| Wer anordnen darf | nur Administratoren, die anderen sehen die Anordnung |
-| Neuer Optimierer | kommt unter die Anordnung, jeder String in eine neue Zeile |
-| Optimierer entfernt | erscheint nicht mehr |
-| Mehrere Strings | farbiger Streifen oben an der Kachel, darunter die Legende |
-| „Zurücksetzen“ | Anordnung löschen, wieder nach String sortiert |
-
-Eine Kachel ist ein Modul im Hochformat, gedreht wird nicht. Ein Klick auf eine Kachel hebt sie außerhalb des Anordnens wie gewohnt im Verlauf hervor.
-
-**Zeitleiste:** Unter den Kacheln steht die Leistung der Anlage über den hellen Teil des Tages, darüber der Ertrag des Tages. Wischen oder Darüberfahren wählt eine Uhrzeit: Die Kacheln zeigen dann die Leistung jedes Paneels zu diesem Zeitpunkt, die Überschrift heißt etwa „Paneele um 14:55 Uhr“, und über der Zeitleiste steht die Leistung der Anlage. So sieht man, wann welches Modul im Schatten liegt.
-
-Die Knöpfe W, V und A neben der Überschrift schalten die Kacheln, jetzt und auf der Zeitleiste, zwischen Leistung, Eingangsspannung und Strom der Optimierer um. Die Werte kommen von tigo_rs485 (Sensoren „voltage_in“ und „current“ je Optimierer), nicht vom Wechselrichter; für die Zeitleiste braucht es deren Langzeitstatistik, so wie für den Verlauf unter „Paneele“. Der Balken in der Kachel zeigt den Wert im Verhältnis zum größten Paneel, die Markierung für schwache oder ausgefallene Paneele richtet sich weiter nach der Leistung.
-
-| Fall | Verhalten |
-|---|---|
-| Zeitraum | von der ersten bis zur letzten Stunde mit Licht, zu vollen Stunden gerundet; heute mindestens so weit wie gestern, damit die Achse über den Tag stehen bleibt |
-| Licht | sobald die Anlage mehr als 20 W liefert (am Wechselrichter, sonst die Summe der Optimierer) |
-| Vor dem ersten Licht des Tages | die Zeitleiste von gestern, beschriftet mit „Gestern“ |
-| Früherer Tag (Tagesleiste) | der helle Teil dieses Tages, die Überschrift heißt dann etwa „Paneele am 17. November um 14:55 Uhr“; ohne Licht an dem Tag keine Zeitleiste |
-| Werte | 5-Minuten-Mittel aus der Statistik von Home Assistant, dieselben wie im Verlauf; die Uhrzeit ist der Beginn der fünf Minuten |
-| Finger | waagrecht wischen wählt die Uhrzeit, Loslassen zeigt wieder jetzt; senkrecht wischen scrollt die Seite |
-| Maus | Darüberfahren wählt die Uhrzeit, Verlassen der Zeitleiste zeigt wieder jetzt |
-| Tastatur | Pfeiltasten je 5 Minuten, Bild auf und ab je Stunde, Pos1 und Ende, Escape zeigt wieder jetzt |
-| Rahmen der Kacheln | wie bei den aktuellen Werten: rot unter 80 % des Medians im String, rot gestrichelt bei 0 W; beides nur, wenn der Median zu diesem Zeitpunkt mindestens 50 W betrug |
-| Beim Anordnen | ausgeblendet |
-
-Was verglichen wird:
-
-- **Leistung:** Die Optimierer messen am Modul, der Wechselrichter am Eingang des MPPT. Ein paar Prozent Unterschied sind Verluste in Optimierern und Kabeln und die Messgenauigkeit.
-- **Spannung:** Die Ausgangsspannungen der Optimierer eines Strings addieren sich und sollten nahe an der Spannung des MPPT liegen.
-- **Paneele untereinander:** jedes Paneel gegen den Median der Paneele im selben String. Der Median ist robust gegen einzelne Ausreißer.
-
-### Auswertung der PV
-
-Die Aussagen erscheinen im Bereich PV und in der Übersicht. Grundlage sind Stundenwerte der letzten sieben Kalendertage. Ein Tag zählt nur, wenn das mittlere Paneel mindestens 0,15 kWh geliefert hat.
-
-| Aussage | Bedingung |
-|---|---|
-| Der Wechselrichter meldete einen Fehler | Status 4 oder 5 (oder ein Text mit „Fehler“, „Fault“, „Störung“) |
-| PV-Ertrag in 7 Tagen | Summe am Wechselrichter, sonst der Optimierer; ohne Bewertung |
-| Optimierer und Wechselrichter stimmen überein | höchstens 6 % Unterschied über die Woche, je String |
-| Am Wechselrichter kommt weniger an | über 12 % weniger als die Optimierer messen |
-| Der Wechselrichter misst mehr als die Optimierer | über 6 % mehr, etwa wenn Module ohne Optimierer im String hängen |
-| Paneel liefert dauerhaft weniger | unter 90 % des Medians an mindestens 60 % der Tage, bei mindestens 3 Tagen; höchstens drei |
-| Paneel fällt zu einer Tageszeit ab | aufeinanderfolgende Stunden unter 80 % des Medians, sonst mindestens 90 %; gezählt werden Stunden mit mindestens 15 % der stärksten Stunde |
-| Optimierer meldet sich zeitweise nicht | in mindestens 2 Stunden fiel er auf 0 W, während der Median der anderen mindestens 20 W betrug |
-| Optimierer wurde heiß | ab 75 °C |
-| Alle Paneele liefern gleichmäßig | jedes Paneel mindestens 95 % des Medians |
-
-Die Schwellen sind Setzungen dieses Projekts und stehen in `PV_LIMITS` im Panel.
+Bis 0.9 hatte das Panel einen Bereich PV mit Wechselrichter und Tigo-Optimierern. Seit 1.0 steht das in der eigenen Integration [Solar](https://github.com/hubelbubel/ha-solar). Solar übernimmt bei der Einrichtung die Sensoren von hier und die Anordnung der Kacheln. Im Schritt „Zähler des Wechselrichters“ bleiben nur die Tages- und Gesamtzähler für die Strombilanz; früher gewählte MPPT-, Status- und String-Felder bleiben gespeichert, werden aber nicht mehr benutzt.
 
 ## Auswertung der letzten sieben Tage
 
@@ -196,7 +116,7 @@ Die Aussagen zur Wärme erscheinen nur, wenn mindestens ein Sensor der Wärmepum
 
 ## Stand
 
-Version 0.9.0. Die Regellogik und die Abläufe im Regler sind durch 95 automatische Tests abgedeckt, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, die Erkennung der Tigo-Optimierer durch 5, die Exporte durch 16, die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage, Logbuch und Anlagenschema durch 27 und die für PV durch 18 weitere. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers und die Benachrichtigungen sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Der Bereich PV ist mit Beispieldaten geprüft (16 Optimierer an einem MPPT), noch nicht an der echten Anlage. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe, nur mit PV und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chrome geprüft, einschließlich Erstellen und Herunterladen beider Exporte, dem Anordnen der Optimierer und der Zeitleiste unter den Kacheln, jeweils mit Maus, Tastatur und simuliertem Finger, und der Tagesleiste bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App sind Anordnen, Zeitleiste und Tagesleiste nicht geprüft. Die Karte fürs Dashboard ist nur in der Vorschau mit Beispieldaten geprüft, einschließlich Klick und Tastatur auf die Werte; ob sie im Karten-Dialog von Home Assistant erscheint und der Dialog mit dem Verlauf aufgeht, ist nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
+Version 1.0.0b1. Die Regellogik und die Abläufe im Regler sind durch 95 automatische Tests abgedeckt, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, die Exporte durch 16 und die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage, Logbuch, Anlagenschema und Reiter durch 29 weitere. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers und die Benachrichtigungen sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chromium geprüft, einschließlich Erstellen und Herunterladen beider Exporte, der Reiterleiste mit `?tab=` und dem gezeigten Tag bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App ist das neue Design nicht geprüft. Die Karte fürs Dashboard ist nur in der Vorschau mit Beispieldaten geprüft, einschließlich Klick und Tastatur auf die Werte; ob sie im Karten-Dialog von Home Assistant erscheint und der Dialog mit dem Verlauf aufgeht, ist nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
 
 ## Strom der Wärmepumpe: gemessen oder gerechnet
 
@@ -254,7 +174,6 @@ Energy Hub braucht nicht alle Teile. Was fehlt, lässt das Panel weg oder sagt, 
 |---|---|---|
 | Übersicht | Netzanschluss oder Leistung der PV-Anlage (Schritt Strom) | Ohne Wärmepumpe wird die Heizung nicht erwähnt, die Aussagen zur Wärme entfallen |
 | Strom | Netzanschluss und Leistung der PV-Anlage; für genaue Tageswerte Zähler in kWh | Batterie, Wallbox und Verbraucher erscheinen nur, wenn sie hinterlegt sind |
-| PV | Leistung der PV-Anlage, Sensoren des Wechselrichters oder die Integration tigo_rs485 | Ohne Wechselrichter kein Abgleich mit den Optimierern, ohne Optimierer keine Paneele |
 | Wärme | ein Sensor der Wärmepumpe | Ohne Wärmepumpe kein Anlagenschema. Mit Sensor für den PV-Überschuss läuft die Regelung trotzdem mit und schreibt ins Logbuch, wann sie angehoben oder abgesenkt hätte |
 | Regelung | Sensor für den PV-Überschuss, für das Absenken die Prognose | Ohne Überschuss bleibt die Heizung im Normalbetrieb |
 
@@ -400,7 +319,7 @@ Nach dem Speichern eines neuen Dienstes oder Umfangs kommt eine Testnachricht. G
 
 ## Export
 
-Im Bereich Wärme öffnet „Export“ oben einen Dialog mit Inhalt und Zeitraum (24 Stunden, 7 Tage, 30 Tage). Im Bereich PV öffnet derselbe Knopf den PV-Export (siehe unten). Die Datei wird im Browser aus dem Verlauf von Home Assistant berechnet und dann heruntergeladen; wo der Browser es unterstützt, erscheint zusätzlich „Teilen“.
+Im Bereich Wärme öffnet „Export“ oben einen Dialog mit Inhalt und Zeitraum (24 Stunden, 7 Tage, 30 Tage). Den Export der PV-Anlage gibt es in Solar. Die Datei wird im Browser aus dem Verlauf von Home Assistant berechnet und dann heruntergeladen; wo der Browser es unterstützt, erscheint zusätzlich „Teilen“.
 
 ![Export-Dialog mit Auswahl von Inhalt und Zeitraum](docs/export-dialog.png)
 
@@ -423,15 +342,6 @@ Alle Dateien sind UTF-8 mit Komma als Trenner und Dezimalpunkt. Am Anfang stehen
 Die Stundenwerte enthalten dazu Speicher- und Kamintemperatur, Minuten mit brennendem Kamin, mit bereitem Speicher und mit Sperre „Regenerativ“. So lässt sich Kamin-Wärme von der Arbeit der Wärmepumpe trennen; in deren Wärmemengen steckt sie nicht.
 
 Daraus lassen sich Arbeitszahl je Tag, je Betriebsart und je Lauf, Taktung, Abtauanteil, Heizstab-Einsatz und der Einfluss des Anhebens berechnen. Je mehr unter „Effizienz und Export“ hinterlegt ist (Stromzähler, Wärmemengen, Heizstab), desto belastbarer wird die Auswertung. Ohne Zähler wird aus den Leistungs-Sensoren aufsummiert.
-
-**Photovoltaik** (im Bereich PV) – eine Datei mit vier Tabellen, Zeitraum 24 Stunden oder 7 Tage in 5-Minuten-Schritten, 30 Tage in Stunden. Die Werte kommen aus der Statistik von Home Assistant; nur der Status des Wechselrichters aus dem Verlauf.
-
-- `anlage`: Leistung, Spannung und Strom je MPPT, Netzfrequenz, die Tageszähler des Wechselrichters, Status als Text und die Summe der Optimierer (bei mehreren Strings auch je String)
-- `paneele`: eine Zeile je Zeitpunkt und Paneel mit Leistung, Eingangs- und Ausgangsspannung, Strom, Temperatur und PWM; Nachtzeilen ohne Leistung und Temperatur entfallen
-- `tage_paneele`: Ertrag je Tag und Paneel, Anteil am Median im String, Spitze und höchste Temperatur
-- `tage_anlage`: Erzeugung laut Wechselrichter (Zähler, sonst aus der Leistung), Summe der Optimierer, Abweichung, Hausverbrauch, Netzbezug, Einspeisung und Minuten im Fehlerzustand
-
-Mit 16 Optimierern sind 7 Tage gut 1 MB groß. Die 5-Minuten-Werte bewahrt Home Assistant standardmäßig zehn Tage auf, Stundenwerte dauerhaft.
 
 Zu beachten:
 
@@ -496,8 +406,8 @@ Die Entitäts-IDs richten sich nach der Sprache von Home Assistant bei der Einri
 ## Entwicklung
 
 ```bash
-pytest tests                       # Regellogik, Abläufe im Regler, Auffälligkeiten, Erkennung der Optimierer, ohne Home Assistant
-node --test tests/test_export.mjs tests/test_energy.mjs tests/test_pv.mjs   # Rechenfunktionen für Exporte, Strom, PV und Auswertung
+pytest tests                       # Regellogik, Abläufe im Regler, Auffälligkeiten, ohne Home Assistant
+node --test tests/test_export.mjs tests/test_energy.mjs   # Rechenfunktionen für Exporte, Strom und Auswertung
 python3 -m http.server 8000        # dann http://localhost:8000/dev/preview.html
 python3 dev/screenshot.py /tmp/shots   # Panel rendern, beide Exporte erzeugen, Anordnen, Zeitleiste und Tagesleiste prüfen (braucht Playwright und Chrome)
 python3 dev/build_translations.py  # translations/de.json und en.json neu erzeugen
@@ -512,10 +422,9 @@ Aufbau:
 | `logic.py` | Entscheidung aus Messwerten und Einstellungen, ohne Home-Assistant-Importe |
 | `controller.py` | Messwerte lesen, entscheiden lassen, stellen, nachführen, Logbuch führen, benachrichtigen |
 | `config_flow.py` | Einrichtung und Einstellungen |
-| `websocket_api.py` | Schnittstelle zwischen Panel und Regler, dazu die Liste der Tigo-Optimierer und ihre Plätze im Raster |
-| `tigo.py` | Optimierer, Strings und ihre Entitäten aus dem Entitätsregister von tigo_rs485, ohne Home-Assistant-Importe |
+| `websocket_api.py` | Schnittstelle zwischen Panel und Regler |
 | `alerts.py` | Auffälligkeiten erkennen, Meldungen und Wiederholsperre, ohne Home-Assistant-Importe |
-| `frontend/energy-hub-panel.js` | Panel mit den vier Bereichen, Rechenfunktionen und Exporte, ohne Build-Schritt und ohne externe Abhängigkeiten |
+| `frontend/energy-hub-panel.js` | Panel mit den drei Bereichen, Rechenfunktionen und Exporte, ohne Build-Schritt und ohne externe Abhängigkeiten |
 | `brand/` | Zeichen für die Integrationsseite (ab Home Assistant 2026.3), erzeugt mit `dev/brand.py` aus den Farben des Panels |
 
 ## Lizenz

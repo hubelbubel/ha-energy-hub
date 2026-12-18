@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Home-Assistant-Integration „Energy Hub“ (Domain `energy_hub`, per HACS installierbar). Sie führt Strom, PV und Wärme in einem Seitenleisten-Panel zusammen und regelt die Wärmepumpe nach PV-Überschuss und Prognose. Die ausführliche Beschreibung für Nutzer steht in `README.md`.
+Home-Assistant-Integration „Energy Hub“ (Domain `energy_hub`, per HACS installierbar). Sie führt Strom und Wärme in einem Seitenleisten-Panel zusammen und regelt die Wärmepumpe nach PV-Überschuss und Prognose. Paneele und Wechselrichter zeigt seit 1.0 die Integration Solar (`hubelbubel/ha-solar`); sie liest beim ersten Start `pv_grid` aus dem Store `energy_hub.state`, das Feld bleibt deshalb gespeichert. Die ausführliche Beschreibung für Nutzer steht in `README.md`.
 
 ## Sprache und Stil
 
@@ -13,7 +13,6 @@ Home-Assistant-Integration „Energy Hub“ (Domain `energy_hub`, per HACS insta
 ```
 custom_components/energy_hub/
   logic.py          Entscheidung aus Messwerten + Einstellungen – rein, ohne HA-Importe
-  tigo.py           Optimierer/Strings aus dem Entitätsregister von tigo_rs485 – rein, ohne HA-Importe
   alerts.py         Auffälligkeiten und Benachrichtigungen (Prüfungen, Wiederholsperre) – rein, ohne HA-Importe
   controller.py     liest Messwerte, ruft logic auf, stellt die Wärmepumpe, führt nach, schreibt das Logbuch
   config_flow.py    Einrichtung in 9 Schritten; Optionen zeigen dieselben Formulare
@@ -31,9 +30,9 @@ docs/                       Screenshots für die README
 
 ## Regeln für Änderungen
 
-- **`logic.py`, `tigo.py` und `alerts.py` bleiben frei von Home-Assistant-Importen**, damit sie ohne HA testbar sind. Der Kontakt zu HA gehört in `controller.py` und `websocket_api.py`.
+- **`logic.py` und `alerts.py` bleiben frei von Home-Assistant-Importen**, damit sie ohne HA testbar sind. Der Kontakt zu HA gehört in `controller.py` und `websocket_api.py`.
 - **Die Texte für Einrichtung und Optionen stehen in `dev/build_translations.py`.** Nach jeder Änderung dort `python3 dev/build_translations.py` ausführen und beide erzeugten JSON-Dateien mit committen.
-- **Panel:** Rechenfunktionen werden als `export function …` aus `energy-hub-panel.js` exportiert und in `tests/*.mjs` direkt getestet. Neue Rechnungen gehören in solche reinen Funktionen, nicht in die Darstellung. Die Schwellen für die PV-Auswertung stehen in `PV_LIMITS`. Keine externen Bibliotheken und kein Bundler.
+- **Panel:** Rechenfunktionen werden als `export function …` aus `energy-hub-panel.js` exportiert und in `tests/*.mjs` direkt getestet. Neue Rechnungen gehören in solche reinen Funktionen, nicht in die Darstellung. Design „Anthrazit & Gold“: Tokens `--ds-*` (Abschrift aus `ha-mova-vacuum-card/frontend/src/design.ts`, gemeinsam ändern), Attribut `hell`, Reiter `TABS` unten als `.nav`, gezeigter Tag im Kopf. Keine externen Bibliotheken und kein Bundler.
 - **Die Version steht an vier Stellen:** `const.py` (`VERSION`), `manifest.json`, `dev/preview.html` und README („Stand“). Bei einer neuen Version alle vier ändern. `VERSION` dient auch als Cache-Buster für die Panel-URL. Jede neue Version bekommt im selben Commit einen Abschnitt in `CHANGELOG.md` („## 0.5.3 – Datum“, darunter Punkte für Nutzer, deutsch, ohne Interna); ein Test prüft das. Nach dem Push auf `main` legt die CI zur Version in `manifest.json` ein Release an (Tag ohne „v“, etwa `0.5.3`) und nimmt diesen Abschnitt als Text, den Home Assistant beim Update anzeigt. Nur Releases bietet der Marketplace als Update an.
 - Ändert sich das Format der gespeicherten Daten (`Store` im Controller), `STORAGE_VERSION` erhöhen und die Migration bedenken.
 - Die Integration bleibt **herstellerneutral**. Sie arbeitet nur mit Entitäten, die bei der Einrichtung ausgewählt werden, und spricht nicht selbst Modbus. Dimplex, ZCS Azzurro und Tigo sind nur die Vorschläge und Beispiele.
@@ -54,7 +53,7 @@ docs/                       Screenshots für die README
 
 ```bash
 pytest tests -q
-node --test tests/test_export.mjs tests/test_energy.mjs tests/test_pv.mjs
+node --test tests/test_export.mjs tests/test_energy.mjs
 python3 dev/screenshot.py /tmp/shots   # Panel mit Beispieldaten rendern, meldet Konsolenfehler (Playwright + Chromium)
 ```
 

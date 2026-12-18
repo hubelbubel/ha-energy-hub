@@ -46,7 +46,7 @@
         },
         "data_description": {
           "ent_grid_power": "Ein Sensor mit Vorzeichen: Bezug und Einspeisung.",
-          "ent_grid_import_energy": "Zählerstände in kWh, wie im Energie-Dashboard (Zustandsklasse total_increasing oder total). Hinterlegt, kommen Tages- und Stundenwerte aus ihnen statt aus der Leistung. Das ist genauer, weil kurze Wechsel zwischen Bezug und Einspeisung nicht gegeneinander aufgerechnet werden. Ohne Zähler hier nimmt das Panel die aus dem Schritt „Wechselrichter“.",
+          "ent_grid_import_energy": "Zählerstände in kWh, wie im Energie-Dashboard (Zustandsklasse total_increasing oder total). Hinterlegt, kommen Tages- und Stundenwerte aus ihnen statt aus der Leistung. Das ist genauer, weil kurze Wechsel zwischen Bezug und Einspeisung nicht gegeneinander aufgerechnet werden. Ohne Zähler hier nimmt das Panel die aus dem Schritt „Zähler des Wechselrichters“.",
           "ent_battery_soc": "Aus Ladestand und Leistung der Batterie lernt Energy Hub ihre Kapazität. Damit erkennt die Regelung, ob die Batterie heute ohnehin voll wird.",
           "ent_house_power": "Leer lassen, dann wird der Verbrauch aus PV, Netz und Batterie berechnet.",
           "consumers": "Leistungs-Sensoren einzelner Geräte, zum Beispiel Badheizung, Waschmaschine, Trockner, Spülmaschine. Die Wärmepumpe kommt aus dem Schritt „Wärmepumpe“."
@@ -68,16 +68,9 @@
         }
       },
       "inverter": {
-        "title": "Wechselrichter",
-        "description": "Für den Bereich PV. Hier wird nur angezeigt und ausgewertet, nichts geregelt. Alles ist freiwillig. Die Tigo-Optimierer findet das Panel selbst, wenn die Integration tigo_rs485 eingerichtet ist.",
+        "title": "Zähler des Wechselrichters",
+        "description": "Für die Strombilanz, wenn im Schritt Strom keine Zähler hinterlegt sind. Alles ist freiwillig. Paneele, MPPT und Status des Wechselrichters zeigt seit 1.0 die Integration Solar.",
         "data": {
-          "ent_inv_status": "Status des Wechselrichters",
-          "ent_mppt1_power": "MPPT 1: Leistung",
-          "ent_mppt1_voltage": "MPPT 1: Spannung",
-          "ent_mppt1_current": "MPPT 1: Strom",
-          "ent_mppt2_power": "MPPT 2: Leistung",
-          "ent_mppt2_voltage": "MPPT 2: Spannung",
-          "ent_mppt2_current": "MPPT 2: Strom",
           "ent_pv_energy_today": "Erzeugung heute",
           "ent_pv_energy_total": "Erzeugung gesamt",
           "ent_load_energy_today": "Hausverbrauch heute",
@@ -85,16 +78,10 @@
           "ent_import_energy_today": "Netzbezug heute",
           "ent_import_energy_total": "Netzbezug gesamt",
           "ent_export_energy_today": "Einspeisung heute",
-          "ent_export_energy_total": "Einspeisung gesamt",
-          "ent_grid_frequency": "Netzfrequenz",
-          "tigo_string_mppt1": "Tigo-String an MPPT 1",
-          "tigo_string_mppt2": "Tigo-String an MPPT 2"
+          "ent_export_energy_total": "Einspeisung gesamt"
         },
         "data_description": {
-          "ent_inv_status": "Text oder Code. Die Codes 0 bis 7 von ZCS Azzurro und Sofar werden übersetzt, zum Beispiel 2 = am Netz.",
-          "ent_mppt1_power": "Leistung am Gleichstrom-Eingang in W oder kW. Leer lassen, dann wird sie aus Spannung mal Strom berechnet.",
-          "ent_pv_energy_today": "Zähler des Wechselrichters in kWh. Sie werden im Bereich PV angezeigt, mit den Optimierern verglichen und exportiert.",
-          "tigo_string_mppt1": "Name des Strings wie in tigo_rs485, zum Beispiel A. Leer lassen: Gibt es nur einen String, gehört er zu MPPT 1."
+          "ent_pv_energy_today": "Zähler des Wechselrichters in kWh. Die Strombilanz nimmt sie, wenn im Schritt Strom keine Zähler hinterlegt sind."
         }
       },
       "storage": {
@@ -232,7 +219,7 @@
           "heatpump": "Wärmepumpe",
           "power": "Strom",
           "pv": "Photovoltaik",
-          "inverter": "Wechselrichter",
+          "inverter": "Zähler des Wechselrichters",
           "storage": "Kamin und Speicher",
           "rules": "Regeln",
           "actuator": "Eingriff an der Wärmepumpe",
@@ -285,7 +272,7 @@
         },
         "data_description": {
           "ent_grid_power": "Ein Sensor mit Vorzeichen: Bezug und Einspeisung.",
-          "ent_grid_import_energy": "Zählerstände in kWh, wie im Energie-Dashboard (Zustandsklasse total_increasing oder total). Hinterlegt, kommen Tages- und Stundenwerte aus ihnen statt aus der Leistung. Das ist genauer, weil kurze Wechsel zwischen Bezug und Einspeisung nicht gegeneinander aufgerechnet werden. Ohne Zähler hier nimmt das Panel die aus dem Schritt „Wechselrichter“.",
+          "ent_grid_import_energy": "Zählerstände in kWh, wie im Energie-Dashboard (Zustandsklasse total_increasing oder total). Hinterlegt, kommen Tages- und Stundenwerte aus ihnen statt aus der Leistung. Das ist genauer, weil kurze Wechsel zwischen Bezug und Einspeisung nicht gegeneinander aufgerechnet werden. Ohne Zähler hier nimmt das Panel die aus dem Schritt „Zähler des Wechselrichters“.",
           "ent_battery_soc": "Aus Ladestand und Leistung der Batterie lernt Energy Hub ihre Kapazität. Damit erkennt die Regelung, ob die Batterie heute ohnehin voll wird.",
           "ent_house_power": "Leer lassen, dann wird der Verbrauch aus PV, Netz und Batterie berechnet.",
           "consumers": "Leistungs-Sensoren einzelner Geräte, zum Beispiel Badheizung, Waschmaschine, Trockner, Spülmaschine. Die Wärmepumpe kommt aus dem Schritt „Wärmepumpe“."
@@ -307,16 +294,9 @@
         }
       },
       "inverter": {
-        "title": "Wechselrichter",
-        "description": "Für den Bereich PV. Hier wird nur angezeigt und ausgewertet, nichts geregelt. Alles ist freiwillig. Die Tigo-Optimierer findet das Panel selbst, wenn die Integration tigo_rs485 eingerichtet ist.",
+        "title": "Zähler des Wechselrichters",
+        "description": "Für die Strombilanz, wenn im Schritt Strom keine Zähler hinterlegt sind. Alles ist freiwillig. Paneele, MPPT und Status des Wechselrichters zeigt seit 1.0 die Integration Solar.",
         "data": {
-          "ent_inv_status": "Status des Wechselrichters",
-          "ent_mppt1_power": "MPPT 1: Leistung",
-          "ent_mppt1_voltage": "MPPT 1: Spannung",
-          "ent_mppt1_current": "MPPT 1: Strom",
-          "ent_mppt2_power": "MPPT 2: Leistung",
-          "ent_mppt2_voltage": "MPPT 2: Spannung",
-          "ent_mppt2_current": "MPPT 2: Strom",
           "ent_pv_energy_today": "Erzeugung heute",
           "ent_pv_energy_total": "Erzeugung gesamt",
           "ent_load_energy_today": "Hausverbrauch heute",
@@ -324,16 +304,10 @@
           "ent_import_energy_today": "Netzbezug heute",
           "ent_import_energy_total": "Netzbezug gesamt",
           "ent_export_energy_today": "Einspeisung heute",
-          "ent_export_energy_total": "Einspeisung gesamt",
-          "ent_grid_frequency": "Netzfrequenz",
-          "tigo_string_mppt1": "Tigo-String an MPPT 1",
-          "tigo_string_mppt2": "Tigo-String an MPPT 2"
+          "ent_export_energy_total": "Einspeisung gesamt"
         },
         "data_description": {
-          "ent_inv_status": "Text oder Code. Die Codes 0 bis 7 von ZCS Azzurro und Sofar werden übersetzt, zum Beispiel 2 = am Netz.",
-          "ent_mppt1_power": "Leistung am Gleichstrom-Eingang in W oder kW. Leer lassen, dann wird sie aus Spannung mal Strom berechnet.",
-          "ent_pv_energy_today": "Zähler des Wechselrichters in kWh. Sie werden im Bereich PV angezeigt, mit den Optimierern verglichen und exportiert.",
-          "tigo_string_mppt1": "Name des Strings wie in tigo_rs485, zum Beispiel A. Leer lassen: Gibt es nur einen String, gehört er zu MPPT 1."
+          "ent_pv_energy_today": "Zähler des Wechselrichters in kWh. Die Strombilanz nimmt sie, wenn im Schritt Strom keine Zähler hinterlegt sind."
         }
       },
       "storage": {

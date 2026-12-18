@@ -380,3 +380,18 @@ test("liveAux: Speicher bereit ab Rücklaufsoll plus Differenz, Kamin und Sperre
   assert.equal(fixed.ready, false);
   assert.equal(fixed.drawing, null);
 });
+
+test("tabFromQuery: Bereich aus der Adresse, der frühere Bereich PV gilt nicht mehr", () => {
+  assert.equal(m.tabFromQuery("?tab=power"), "power");
+  assert.equal(m.tabFromQuery("?tab=Strom"), "power");
+  assert.equal(m.tabFromQuery("?tab=waerme"), "heat");
+  assert.equal(m.tabFromQuery("?tab=pv"), null);
+  assert.equal(m.tabFromQuery(""), null);
+});
+
+test("Reiterleiste: drei Bereiche, jeder mit eigenem Symbol", () => {
+  assert.deepEqual(m.TABS.map(([key]) => key), ["overview", "power", "heat"]);
+  const icons = m.TABS.map(([key]) => m.navIcon(key));
+  assert.ok(icons.every((svg) => svg.startsWith("<svg")));
+  assert.equal(new Set(icons).size, 3);
+});

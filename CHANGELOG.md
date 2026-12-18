@@ -2,6 +2,15 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.0.0b1 – 2026-12-18
+
+- Der Bereich PV ist umgezogen in die eigene Integration „Solar“ (hubelbubel/ha-solar). Solar übernimmt bei der Einrichtung die Sensoren von hier und die Anordnung der Kacheln. Bitte Solar über HACS hinzufügen, bevor du hier die Einstellungen änderst.
+- Energy Hub konzentriert sich auf Strombilanz und PV-Überschuss für die Wärmepumpe: Bereiche Übersicht, Strom und Wärme. Im Bereich Strom führt „Solar öffnen“ zu den Paneelen.
+- Neues Design „Anthrazit & Gold“ wie in den anderen Panels: dunkel, Bereiche in einer schwebenden Leiste unten, der gezeigte Tag oben im Kopf.
+- Ein Bereich lässt sich direkt öffnen, etwa mit /energy-hub?tab=heat.
+- Der Schritt „Wechselrichter“ heißt jetzt „Zähler des Wechselrichters“ und enthält nur noch die Zähler für die Strombilanz.
+- Die Dashboard-Karte „Energy Hub: Wärme“ bleibt unverändert.
+
 ## 0.9.0 – 2026-12-17
 
 - Neu: Karte fürs Dashboard „Energy Hub: Wärme“ (`custom:energy-hub-heat-card`). Sie zeigt das Anlagenschema aus dem Bereich Wärme mit allen Werten, Kamin und Speicher, so wie im Panel. Zu finden unter „Karte hinzufügen“; nach dem Update die Seite einmal neu laden.

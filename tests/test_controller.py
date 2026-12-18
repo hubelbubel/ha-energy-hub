@@ -267,26 +267,17 @@ def test_state_survives_restart_and_snapshot_is_json():
     asyncio.run(run())
 
 
-def test_pv_grid_is_stored_and_old_data_stays_valid():
+def test_old_pv_grid_stays_in_the_store_for_solar():
+    """Die Anordnung der PV-Kacheln (bis 0.9) bleibt gespeichert; Solar übernimmt sie von dort."""
+
     async def run():
         hass, ctrl = make(c.ACT_DRY_RUN)
-        # Gespeichert von einer Version ohne Raster
-        fake_ha.Store.saved = {"automation": True, "mode": "normal", "log": []}
+        fake_ha.Store.saved = {"automation": True, "mode": "normal", "log": [], "pv_grid": {"A1": [0, 1]}}
         await ctrl.async_start()
-        assert ctrl.pv_grid == {}
-
-        await ctrl.async_set_pv_grid({"A1": [0, 1], "A2": [1, 0]})
-        assert ctrl.snapshot()["log"] == [], "Anordnen schreibt nichts ins Logbuch"
-        ctrl.pv_grid["A1"][0] = 9  # eine Kopie, der Speicher bleibt unverändert
+        await ctrl.async_set_automation(False)
         await ctrl.async_stop()
-
-        again = controller_mod.Controller(hass, ctrl.entry)
-        await again.async_start()
-        assert again.pv_grid == {"A1": [0, 1], "A2": [1, 0]}
+        assert fake_ha.Store.saved["pv_grid"] == {"A1": [0, 1]}
         json.dumps(fake_ha.Store.saved)
-
-        await again.async_set_pv_grid({})
-        assert again.pv_grid == {}
 
     asyncio.run(run())
 
