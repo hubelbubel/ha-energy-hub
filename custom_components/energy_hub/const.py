@@ -5,7 +5,7 @@ from .alerts import LEVEL_ISSUES
 from .logic import MODE_BOOST, MODE_NORMAL, MODE_SETBACK, MODE_STRONG
 
 DOMAIN = "energy_hub"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 TITLE = "Energy Hub"
 
 PANEL_URL_PATH = "energy-hub"
@@ -189,17 +189,9 @@ SUGGESTED_ENTITIES: dict[str, str | list[str]] = {
     # Namen aus einer Modbus-Konfiguration für ZCS Azzurro HYD (siehe README)
     CONF_ENT_GRID_IMPORT_ENERGY: "sensor.azzurro_netzbezug_heute",
     CONF_ENT_GRID_EXPORT_ENERGY: "sensor.azzurro_netzeinspeisung_heute",
-    CONF_ENT_PV_ENERGY: "sensor.pv_generation_today",
-    CONF_ENT_INV_STATUS: "sensor.azzurro_status",
-    CONF_ENT_MPPT1_POWER: "sensor.pv_power",
-    CONF_ENT_MPPT1_VOLTAGE: "sensor.azzurro_pv1_spannung",
-    CONF_ENT_MPPT1_CURRENT: "sensor.azzurro_pv1_strom",
-    CONF_ENT_MPPT2_POWER: "sensor.azzurro_pv2_leistung",
-    CONF_ENT_MPPT2_VOLTAGE: "sensor.azzurro_pv2_spannung",
-    CONF_ENT_MPPT2_CURRENT: "sensor.azzurro_pv2_strom",
-    CONF_ENT_GRID_FREQUENCY: "sensor.azzurro_netz_frequenz",
-    CONF_ENT_PV_ENERGY_TODAY: "sensor.pv_generation_today",
-    CONF_ENT_PV_ENERGY_TOTAL: "sensor.pv_generation_total",
+    CONF_ENT_PV_ENERGY: "sensor.azzurro_erzeugung_heute",
+    CONF_ENT_PV_ENERGY_TODAY: "sensor.azzurro_erzeugung_heute",
+    CONF_ENT_PV_ENERGY_TOTAL: "sensor.azzurro_erzeugung_gesamt",
     CONF_ENT_LOAD_ENERGY_TODAY: "sensor.azzurro_hausverbrauch_heute",
     CONF_ENT_LOAD_ENERGY_TOTAL: "sensor.azzurro_hausverbrauch_gesamt",
     CONF_ENT_IMPORT_ENERGY_TODAY: "sensor.azzurro_netzbezug_heute",

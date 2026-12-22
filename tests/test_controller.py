@@ -1180,3 +1180,129 @@ def test_smart_grid_mit_schluesseln_der_dimplex_integration():
         assert len(hass.services.calls) == calls
 
     asyncio.run(run())
+
+
+async def restart_with(ctrl, **options):
+    """Einstellungen geändert: Home Assistant lädt den Regler mit den gespeicherten Daten neu."""
+    await ctrl.async_stop()
+    new = controller_mod.Controller(ctrl.hass, fake_ha.ConfigEntry({**ctrl.entry.options, **options}))
+    await new.async_start()
+    return new
+
+
+def test_wechsel_auf_probebetrieb_nimmt_die_vorgabe_zurueck():
+    async def run():
+        hass, ctrl = make(c.ACT_SMART_GRID)
+        await ctrl.async_start()
+        await sunny_until_boost(hass, ctrl)
+        assert hass.states.get(SG).state == "Verstärkter Betrieb (grün)"
+
+        ctrl = await restart_with(ctrl, **{c.CONF_ACTUATOR: c.ACT_DRY_RUN})
+        await tick(ctrl, 1)
+        assert hass.states.get(SG).state == "Normalbetrieb (gelb)"
+        assert ctrl.mode == "normal"
+        assert log_kinds(ctrl)[0] == ("switch", "normal", "sent")
+        calls = len(hass.services.calls)
+        await tick(ctrl, 60)
+        assert len(hass.services.calls) == calls  # danach sendet der Probebetrieb nichts mehr
+
+    asyncio.run(run())
+
+
+def test_ruecknahme_gelingt_auch_erst_spaeter():
+    async def run():
+        hass, ctrl = make(c.ACT_SMART_GRID)
+        await ctrl.async_start()
+        await sunny_until_boost(hass, ctrl)
+        ctrl = await restart_with(ctrl, **{c.CONF_ACTUATOR: c.ACT_DRY_RUN})
+        hass.services.fail = True
+        await tick(ctrl, 1)
+        await tick(ctrl, 1)
+        assert [k[0] for k in log_kinds(ctrl)].count("error") == 1  # kein Dauerfeuer
+        hass.services.fail = False
+        await tick(ctrl, 5)
+        assert hass.states.get(SG).state == "Normalbetrieb (gelb)"
+        assert ctrl.mode == "normal"
+
+    asyncio.run(run())
+
+
+def test_wechsel_der_stellgroesse_stellt_den_grundwert_her():
+    async def run():
+        hass, ctrl = make(c.ACT_SHIFT)
+        await ctrl.async_start()
+        await sunny_until_boost(hass, ctrl)
+        assert float(hass.states.get(SHIFT).state) == 3
+        ctrl = await restart_with(ctrl, **{c.CONF_ACTUATOR: c.ACT_SMART_GRID})
+        await tick(ctrl, 1)
+        assert float(hass.states.get(SHIFT).state) == 1
+
+    asyncio.run(run())
+
+
+def test_vorgabe_aus_version_1_0_0_wird_erkannt():
+    async def run():
+        hass, ctrl = make(c.ACT_SMART_GRID)
+        await ctrl.async_start()
+        await sunny_until_boost(hass, ctrl)
+        await ctrl.async_stop()
+        del fake_ha.Store.saved["applied"]  # so sah der Speicher bis 1.0.0 aus
+        ctrl = controller_mod.Controller(
+            hass, fake_ha.ConfigEntry({**ctrl.entry.options, c.CONF_ACTUATOR: c.ACT_DRY_RUN})
+        )
+        await ctrl.async_start()
+        await tick(ctrl, 1)
+        assert hass.states.get(SG).state == "Normalbetrieb (gelb)"
+
+    asyncio.run(run())
+
+
+def test_entfernen_stellt_auf_normalbetrieb():
+    async def run():
+        hass, ctrl = make(c.ACT_SMART_GRID)
+        await ctrl.async_start()
+        await sunny_until_boost(hass, ctrl)
+        await ctrl.async_stop()
+        await controller_mod.Controller(hass, ctrl.entry).async_release()
+        assert hass.states.get(SG).state == "Normalbetrieb (gelb)"
+        assert fake_ha.Store.saved["applied"] is None
+
+        # im Probebetrieb war nichts gesendet, also bleibt auch alles, wie es ist
+        hass, ctrl = make(c.ACT_DRY_RUN)
+        await ctrl.async_start()
+        await sunny_until_boost(hass, ctrl)
+        await ctrl.async_stop()
+        await controller_mod.Controller(hass, ctrl.entry).async_release()
+        assert hass.services.calls == []
+
+    asyncio.run(run())
+
+
+def test_parallelverschiebung_an_der_grenze_wird_nicht_staendig_neu_gesetzt():
+    async def run():
+        hass, ctrl = make(c.ACT_SHIFT)
+        hass.states.set(SHIFT, 18)  # 18 + 2 K läge über dem Maximum von 19
+        await ctrl.async_start()
+        await sunny_until_boost(hass, ctrl)
+        assert float(hass.states.get(SHIFT).state) == 19
+        calls = len(hass.services.calls)
+        await tick(ctrl, 6)
+        await tick(ctrl, 6)
+        assert len(hass.services.calls) == calls
+
+    asyncio.run(run())
+
+
+def test_umbenannte_entitaet_wird_gemeldet():
+    async def run():
+        hass, ctrl = make(c.ACT_DRY_RUN, **{c.CONF_ENT_PV: "sensor.pv_power", c.CONF_ENT_MPPT1_POWER: "sensor.alt"})
+        await ctrl.async_start()
+        await tick(ctrl)
+        text = " ".join(ctrl.problems)
+        assert "sensor.pv_power" in text
+        assert "sensor.alt" not in text  # Feld gibt es seit 1.0 nicht mehr
+        hass.states.set("sensor.pv_power", "unavailable")
+        await tick(ctrl)
+        assert "sensor.pv_power" not in " ".join(ctrl.problems)
+
+    asyncio.run(run())

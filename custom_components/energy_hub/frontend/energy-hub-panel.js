@@ -253,6 +253,17 @@ export function stepText(rows, t0, step, n, tEnd) {
   return out;
 }
 
+/** Zusammenhängende Stücke ohne Lücke als [[erstes, letztes Raster]]. */
+export function segments(vals) {
+  const out = [];
+  vals.forEach((v, i) => {
+    if (v === null) return;
+    if (i > 0 && vals[i - 1] !== null) out.at(-1)[1] = i;
+    else out.push([i, i]);
+  });
+  return out;
+}
+
 /** Für Ein/Aus-Zustände: Anteil der Zeit "on" (0 bis 1) und Einschaltvorgänge je Raster. */
 export function stepBinary(rows, t0, step, n, tEnd) {
   const share = stepSeries(rows, t0, step, n, tEnd, (raw) => (raw === "on" ? 1 : raw === "off" ? 0 : NaN));
@@ -709,6 +720,24 @@ export function rowsToGrid(rows, t0, step, n) {
 }
 
 /**
+ * Verlauf eines Sensors im Raster, gerechnet wie im Regler: zeitgewichtet, und ohne Wert des
+ * Sensors (nicht verfügbar) bleibt eine Lücke, statt den letzten Wert fortzuschreiben.
+ * stats: Zeilen der Statistik [[Beginn, Mittelwert, Dauer]], falls vorhanden, sonst zählt der
+ * Verlauf raw [[Zeit, Rohzustand]]. Die Statistik hinkt etwas nach: Fehlen am Ende höchstens
+ * zwei Raster bis tEnd, gilt dort der letzte Wert.
+ */
+export function historyGrid(stats, raw, t0, step, n, tEnd, factor = 1) {
+  const out = stats?.length ? rowsToGrid(stats, t0, step, n) : stepSeries(raw || [], t0, step, n, tEnd);
+  if (stats?.length) {
+    const end = Math.min(n - 1, Math.ceil((tEnd - t0) / step) - 1);
+    let last = end;
+    while (last >= 0 && out[last] === null) last--;
+    if (last >= 0 && end - last <= 2) for (let b = last + 1; b <= end; b++) out[b] = out[last];
+  }
+  return out.map((v) => (v === null ? null : v * factor));
+}
+
+/**
  * Zunahme eines Zählers je Raster als mittlere Leistung in Watt.
  * rows: [[Beginn ms, Zunahme, Dauer?]] aus der Statistik (Typ "change"); factor rechnet in kWh um.
  * Die Zunahme einer längeren Zeile verteilt sich gleichmäßig auf die überdeckten Raster.
@@ -741,6 +770,69 @@ export function heatPumpPower(powerW, compressorState) {
  */
 export function shownSurplus(v) {
   return isNum(v) ? Math.max(0, v) : null;
+}
+
+/** So weit darf ein zweiter Tipp neben der Ablesung liegen, damit er sie schließt (Pixel). */
+export const TAP_CLOSE_PX = 14;
+/** Höhe des Kopfs, unter dem das Kästchen der Ablesung sichtbar bleiben soll (Pixel). */
+const READOUT_HEAD_PX = 72;
+
+/**
+ * Ablesung in Diagrammen. Maus: Sie folgt dem Zeiger und geht beim Verlassen weg. Finger: Ein Tipp
+ * zeigt sie, und sie bleibt stehen; waagrecht wischen verschiebt sie, ein Tipp auf dieselbe Stelle
+ * oder neben das Diagramm schließt sie. Nach dem Neuzeichnen steht sie wieder an derselben Uhrzeit.
+ * g: { n, t0, step } Raster; at(px): Raster an dieser Stelle oder null; x(i): Mitte des Rasters in px;
+ * show(i) zeichnet und liefert false, wenn es dort nichts gibt; hide() blendet aus. tip: das Kästchen
+ * mit den Werten; es rückt auf die Höhe des Fingers und in den sichtbaren Teil hoher Diagramme.
+ */
+export function bindReadout(host, { g, at, x, show, hide, tip = null }) {
+  const px = (ev) => ev.clientX - host.getBoundingClientRect().left;
+  const place = () => {
+    if (!tip) return;
+    const rect = host.getBoundingClientRect();
+    const top = Math.max(4, READOUT_HEAD_PX - rect.top);
+    const wish = isNum(host.readoutY) ? host.readoutY - tip.offsetHeight / 2 : top;
+    tip.style.top = `${Math.max(top, Math.min(wish, rect.height - tip.offsetHeight))}px`;
+  };
+  const close = () => { host.readoutAt = null; host.readoutY = null; hide(); };
+  const open = (i, keep) => {
+    if (i === null || show(i) === false) { close(); return; }
+    host.readoutAt = keep ? g.t0 + (i + 0.5) * g.step : null;
+    place();
+  };
+  let press = null;
+  host.onpointerdown = (ev) => {
+    if (ev.pointerType === "mouse") { open(at(px(ev)), false); return; }
+    press = { x: px(ev), y: ev.clientY - host.getBoundingClientRect().top, moved: false };
+  };
+  host.onpointermove = (ev) => {
+    if (ev.pointerType === "mouse") { open(at(px(ev)), false); return; }
+    if (!press) return;
+    if (Math.abs(px(ev) - press.x) > 8) press.moved = true;
+    if (!press.moved || at(px(ev)) === null) return;
+    host.readoutY = press.y;
+    open(at(px(ev)), true);
+  };
+  host.onpointerup = (ev) => {
+    if (ev.pointerType === "mouse" || !press) return;
+    const tapped = !press.moved;
+    press = null;
+    if (!tapped) return;
+    const i = at(px(ev));
+    const shown = isNum(host.readoutAt) ? Math.floor((host.readoutAt - g.t0) / g.step) : null;
+    if (i === null || (shown !== null && (shown === i || Math.abs(x(shown) - px(ev)) <= TAP_CLOSE_PX))) close();
+    else {
+      host.readoutY = ev.clientY - host.getBoundingClientRect().top;
+      open(i, true);
+    }
+  };
+  host.onpointercancel = () => { press = null; };
+  host.onpointerleave = (ev) => { if (ev.pointerType === "mouse") close(); };
+  if (isNum(host.readoutAt)) {
+    const i = Math.floor((host.readoutAt - g.t0) / g.step);
+    if (i >= 0 && i < g.n) open(i, true);
+    else close();
+  }
 }
 
 /** Endet das Anheben nach dem Überschuss ohne Akku? Nur mit hinterlegter Leistung der Batterie. */
@@ -1219,7 +1311,7 @@ button.info[aria-expanded="true"] { background: var(--ds-gold); border-color: va
 .s-p5 { color: var(--p5); stroke: var(--p5); } .s-p6 { color: var(--p6); stroke: var(--p6); }
 .s-p7 { color: var(--p7); stroke: var(--p7); }
 .k-pv { background: var(--c-pv); } .k-warn { background: var(--c-warn); }
-.plots { position: relative; }
+.plots { position: relative; touch-action: pan-y; }
 .plots.loading svg { opacity: 0.45; }
 .plots svg { display: block; width: 100%; overflow: visible; }
 .plots .grid { stroke: var(--rule); stroke-width: 1; }
@@ -1765,8 +1857,12 @@ class EnergyHubPanel extends HTMLElement {
         items.push(["PV-Überschuss", fmtW(shownSurplus(st.inputs.surplus_w)), hint]);
       }
       if (balance) {
+        const bat = this._value("ent_battery_power", "power");
+        const what = belowHint || (raised ? `Anheben endet unter ${fmtW(set.boost_off_w)}`
+          : isNum(st.inputs.balance_w) && st.inputs.balance_w < 0 ? "so viel liefern gerade Akku und Netz"
+          : "entscheidet, wann das Anheben endet");
         items.push(["Überschuss ohne Akku", fmtW(st.inputs.balance_w),
-          belowHint || (raised ? `Anheben endet unter ${fmtW(set.boost_off_w)}` : "entscheidet, wann das Anheben endet")]);
+          [mean, bat === null ? "Akku meldet keinen Wert und zählt als 0 W" : what].filter(Boolean).join(", ")]);
       }
     }
     const reload = st.dhw_reload;
@@ -2710,11 +2806,9 @@ class EnergyHubPanel extends HTMLElement {
         h("span", { class: "key s-ink" }, h("i", {}), h("span", {}, "Erzeugung vom Dach"))),
       svg, tip);
     const kwh = (v) => `${nf1.format(v)} kWh`;
-    host.onpointermove = (ev) => {
-      const px = ev.clientX - host.getBoundingClientRect().left;
-      const i = Math.floor((px - M.l) / slot);
+    const show = (i) => {
       const x = hours[i];
-      if (!x || !x.known) { tip.style.display = "none"; return; }
+      if (!x?.known) return false;
       tip.replaceChildren(
         h("div", { class: "when" }, `${i} bis ${i + 1} Uhr`),
         ...[["Verbrauch", x.fromPv + x.fromBat + x.fromGrid], ["vom Dach", x.fromPv], ["aus der Batterie", x.fromBat],
@@ -2723,9 +2817,15 @@ class EnergyHubPanel extends HTMLElement {
       tip.style.display = "block";
       const cx = M.l + (i + 0.5) * slot;
       tip.style.left = `${cx + 14 + tip.offsetWidth > W ? Math.max(0, cx - 14 - tip.offsetWidth) : cx + 14}px`;
+      return true;
     };
-    host.onpointerdown = host.onpointermove;
-    host.onpointerleave = () => { tip.style.display = "none"; };
+    bindReadout(host, {
+      g: { n: 24, t0: 0, step: 1 },
+      at: (px) => (px < M.l || px >= W - M.r ? null : Math.min(23, Math.floor((px - M.l) / slot))),
+      x: (i) => M.l + (i + 0.5) * slot,
+      show,
+      tip, hide: () => { tip.style.display = "none"; },
+    });
   }
 
   _drawPower() {
@@ -2875,11 +2975,7 @@ class EnergyHubPanel extends HTMLElement {
     const cross = h("div", { class: "cross" });
     const tip = h("div", { class: "tip" });
     host.replaceChildren(...nodes, cross, tip);
-    const leave = () => { cross.style.display = "none"; tip.style.display = "none"; };
-    const move = (ev) => {
-      const px = ev.clientX - host.getBoundingClientRect().left;
-      if (px < M.l || px > W - M.r) { leave(); return; }
-      const i = Math.min(g.n - 1, Math.max(0, Math.floor(((px - M.l) / iw) * g.n)));
+    const show = (i) => {
       const when = new Date(g.t0 + (i + 0.5) * g.step);
       cross.style.display = "block";
       cross.style.left = `${x(i)}px`;
@@ -2890,9 +2986,11 @@ class EnergyHubPanel extends HTMLElement {
       const tw = tip.offsetWidth;
       tip.style.left = `${x(i) + 14 + tw > W ? Math.max(0, x(i) - 14 - tw) : x(i) + 14}px`;
     };
-    host.onpointermove = move;
-    host.onpointerdown = move;
-    host.onpointerleave = leave;
+    bindReadout(host, {
+      g, x, show,
+      at: (px) => (px < M.l || px > W - M.r ? null : Math.min(g.n - 1, Math.floor(((px - M.l) / iw) * g.n))),
+      tip, hide: () => { cross.style.display = "none"; tip.style.display = "none"; },
+    });
   }
 
   /* ------------------------------------------------------------- Export */
@@ -3239,17 +3337,18 @@ class EnergyHubPanel extends HTMLElement {
     const start = new Date(t0).toISOString();
     const end = new Date(t1).toISOString();
     const raw = {};
+    const fromStats = {};
 
     try {
       let pending = numeric.map((x) => x.id);
       if ((range.hours > 48 || shown !== null) && pending.length) {
         // Lange Zeiträume und frühere Tage aus der Statistik: spart Datenverkehr, und die Stundenwerte
-        // bleiben, wenn der Verlauf schon gelöscht ist. Jeder Wert gilt in der Mitte seines Zeitraums.
+        // bleiben, wenn der Verlauf schon gelöscht ist.
         const stats = await this._statRows(pending, t0, t1, range.hours > 48 ? "hour" : "5minute", "mean");
         for (const id of pending) {
-          if (stats[id].length) raw[id] = stats[id].map(([t, v, dur]) => [t + dur / 2, v]);
+          if (stats[id].length) fromStats[id] = stats[id];
         }
-        pending = pending.filter((id) => !raw[id]);
+        pending = pending.filter((id) => !fromStats[id]);
       }
       const ids = [...pending, ...(modeId ? [modeId] : []), ...(lockId ? [lockId] : [])];
       if (ids.length) {
@@ -3273,6 +3372,7 @@ class EnergyHubPanel extends HTMLElement {
 
     const n = range.buckets;
     const step = (t1 - t0) / n;
+    const now = Date.now();
     const chart = { t0, t1, n, step, series: {}, modes: new Array(n).fill(null) };
     for (const { key, id } of numeric) {
       const st = this._hass.states?.[id];
@@ -3287,10 +3387,11 @@ class EnergyHubPanel extends HTMLElement {
         if (snap.settings.battery_sign !== "charge_positive") factor = -factor;
       }
       if (key === "wp") factor = { kw: 1000, mw: 1e6 }[unit] || 1;
-      chart.series[key] = this._bucket(raw[id] || [], t0, step, n, factor);
+      chart.series[key] = historyGrid(fromStats[id], raw[id], t0, step, n, Math.min(t1, now), factor);
     }
     if (chart.series.surplus && chart.series.charge) {
       chart.series.balance = balanceSeries(chart.series.surplus, chart.series.charge);
+      chart.noBattery = chart.series.charge.map((v) => v === null);
     }
     if (chart.series.surplus && (chart.series.wp || chart.series.charge)) {
       chart.series.available = availableSeries(chart.series.surplus, chart.series.wp, chart.series.charge);
@@ -3326,29 +3427,6 @@ class EnergyHubPanel extends HTMLElement {
     this.$.plots.classList.remove("loading");
     this._drawPlots();
     if (!this.$.table.hidden) this._drawTable();
-  }
-
-  /** Mittelwert je Zeitabschnitt; ohne neue Messung gilt der letzte Wert weiter. */
-  _bucket(rows, t0, step, n, factor) {
-    const sum = new Array(n).fill(0);
-    const cnt = new Array(n).fill(0);
-    let before = null;
-    for (const [t, sv] of rows) {
-      const v = Number(sv);
-      if (sv === "" || sv === null || !Number.isFinite(v)) continue;
-      const b = Math.floor((t - t0) / step);
-      if (b < 0) { before = v * factor; continue; }
-      if (b >= n) continue;
-      sum[b] += v * factor;
-      cnt[b] += 1;
-    }
-    const out = new Array(n).fill(null);
-    let last = before;
-    for (let b = 0; b < n; b++) {
-      if (cnt[b]) last = sum[b] / cnt[b];
-      out[b] = last;
-    }
-    return out;
   }
 
   _drawPlots() {
@@ -3418,14 +3496,15 @@ class EnergyHubPanel extends HTMLElement {
         balance || avail ? [
           h("span", { class: "key s-pv" }, h("i", {}), h("span", {}, "Überschuss")),
           avail ? h("span", { class: "key s-pv" }, h("i", { class: "dot" }), h("span", {}, "für die Wärmepumpe übrig")) : null,
-          balance ? h("span", { class: "key s-pv" }, h("i", { class: "dash" }), h("span", {}, "ohne Akku")) : null,
+          balance ? h("span", { class: "key s-pv" }, h("i", { class: "dash" }), h("span", {}, "Überschuss ohne Akku")) : null,
         ] : null));
       nodes.push(plot(150, lo, hi, 4, (svg, y) => {
         const line = path(surplus, y);
-        const first = surplus.findIndex((v) => v !== null);
         if (line) {
+          const area = segments(surplus).map(([a, z]) => `M${x(a).toFixed(1)} ${y(0)}${surplus.slice(a, z + 1)
+            .map((v, k) => `L${x(a + k).toFixed(1)} ${y(v).toFixed(1)}`).join("")}L${x(z).toFixed(1)} ${y(0)}Z`).join("");
           svg.append(
-            s("path", { d: `${line}L${x(chart.n - 1).toFixed(1)} ${y(0)}L${x(first).toFixed(1)} ${y(0)}Z`, class: "area" }),
+            s("path", { d: area, class: "area" }),
             s("path", { d: line, class: "line s-pv" }));
         }
         const aline = avail ? path(avail, y) : "";
@@ -3563,18 +3642,16 @@ class EnergyHubPanel extends HTMLElement {
     const tip = h("div", { class: "tip" });
     const host2 = this.$.plots;
     host2.replaceChildren(...nodes, cross, tip);
-    const move = (ev) => {
-      const rect = host2.getBoundingClientRect();
-      const px = ev.clientX - rect.left;
-      if (px < M.l || px > W - M.r) { leave(); return; }
-      const i = Math.min(chart.n - 1, Math.max(0, Math.floor(((px - M.l) / iw) * chart.n)));
+    const show = (i) => {
       cross.style.display = "block";
       cross.style.left = `${x(i)}px`;
       const when = new Date(chart.t0 + (i + 0.5) * chart.step);
       const lines = [];
       if (chart.series.surplus) lines.push(["s-pv", "PV-Überschuss", fmtW(shownSurplus(chart.series.surplus[i]))]);
       if (chart.series.available) lines.push(["s-pv dot", "für die Wärmepumpe übrig", fmtW(shownSurplus(chart.series.available[i]))]);
-      if (chart.series.balance) lines.push(["s-pv dash", "ohne Akku", fmtW(chart.series.balance[i])]);
+      if (chart.series.balance) {
+        lines.push(["s-pv dash", chart.noBattery?.[i] ? "ohne Akku (Akku ohne Wert)" : "ohne Akku", fmtW(chart.series.balance[i])]);
+      }
       for (const sr of SERIES) {
         if (chart.series[sr.key]) lines.push([sr.cls, sr.name, fmtC(chart.series[sr.key][i])]);
       }
@@ -3596,10 +3673,11 @@ class EnergyHubPanel extends HTMLElement {
       const tw = tip.offsetWidth;
       tip.style.left = `${x(i) + 14 + tw > W ? Math.max(0, x(i) - 14 - tw) : x(i) + 14}px`;
     };
-    const leave = () => { cross.style.display = "none"; tip.style.display = "none"; };
-    host2.onpointermove = move;
-    host2.onpointerdown = move;
-    host2.onpointerleave = leave;
+    bindReadout(host2, {
+      g: chart, x, show,
+      at: (px) => (px < M.l || px > W - M.r ? null : Math.min(chart.n - 1, Math.floor(((px - M.l) / iw) * chart.n))),
+      tip, hide: () => { cross.style.display = "none"; tip.style.display = "none"; },
+    });
   }
 
   _toggleTable() {

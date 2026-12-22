@@ -79,6 +79,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: EnergyHubConfigEntry) -
     return unloaded
 
 
+async def async_remove_entry(hass: HomeAssistant, entry: EnergyHubConfigEntry) -> None:
+    """Beim Entfernen geht die Wärmepumpe zurück in den Normalbetrieb, wenn sie noch angehoben ist."""
+    await Controller(hass, entry).async_release()
+
+
 async def _async_reload(hass: HomeAssistant, entry: EnergyHubConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 

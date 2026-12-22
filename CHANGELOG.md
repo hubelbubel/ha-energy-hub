@@ -2,6 +2,15 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.0.1 – 2026-12-22
+
+- Diagramme am Handy: Ein Tipp zeigt die Werte, und sie bleiben stehen. Waagrecht wischen verschiebt die Ablesung, ein zweiter Tipp schließt sie.
+- Behoben: Der Verlauf „ohne Akku“ passte nicht zur Kachel „Überschuss ohne Akku“. Hatte der Akku keinen Wert, rechnete der Verlauf mit seinem letzten Wert weiter, die Regelung dagegen mit 0 W. Beide rechnen jetzt gleich, und die Kachel sagt, wenn der Akku keinen Wert meldet.
+- Hat ein Sensor keinen Wert, zeigt der Verlauf eine Lücke statt der alten Zahl.
+- Behoben: Beim Wechsel auf Probebetrieb oder eine andere Stellgröße blieb die Wärmepumpe angehoben oder abgesenkt stehen. Energy Hub stellt sie jetzt vorher zurück, auch beim Entfernen der Integration.
+- Behoben: Lag die Parallelverschiebung an ihrer Grenze, wurde sie alle fünf Minuten neu gesetzt.
+- Der Problem-Sensor meldet Entitäten in den Einstellungen, die es nicht mehr gibt, etwa nach dem Umbenennen.
+
 ## 1.0.0 – 2026-12-18
 
 - Der Bereich PV ist umgezogen in die eigene Integration „Solar“ (hubelbubel/ha-solar). Solar übernimmt bei der Einrichtung die Sensoren von hier und die Anordnung der Kacheln. Bitte Solar über HACS hinzufügen, bevor du hier die Einstellungen änderst.

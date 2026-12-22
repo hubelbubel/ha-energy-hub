@@ -109,6 +109,29 @@ with sync_playwright() as p:
                 page.screenshot(path=str(OUT / f"{name}-{kind}-fertig.png"))
         page.close()
     ROOT_JS = "document.querySelector('energy-hub-panel').shadowRoot"
+    # Ablesung am Handy: ein Tipp zeigt sie, sie bleibt stehen, der zweite Tipp schließt sie
+    for tab, sel in (("overview", ".plots"), ("power", ".plots"), ("heat", ".plots")):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+        page.clock.set_fixed_time(FIXED)
+        page.on("pageerror", lambda e, n=tab: problems.append(f"tippen-{n}: {e}"))
+        page.goto(base + f"?tab={tab}&mode=boost")
+        page.wait_for_timeout(900)
+        host = page.locator(f"energy-hub-panel main:not([hidden]) {sel}").first
+        host.evaluate("(e) => e.scrollIntoView({ block: 'center' })")
+        page.wait_for_timeout(200)
+        box = host.bounding_box()
+        spot = (box["x"] + box["width"] * 0.55, min(max(box["y"] + 90, 200), 600))
+        shown = lambda: host.locator(".tip").evaluate("(e) => getComputedStyle(e).display !== 'none'")
+        page.touchscreen.tap(*spot)
+        page.wait_for_timeout(300)
+        if not shown():
+            problems.append(f"tippen-{tab}: Ablesung fehlt nach dem Tipp")
+        page.screenshot(path=str(OUT / f"tippen-{tab}.png"))
+        page.touchscreen.tap(*spot)
+        page.wait_for_timeout(100)
+        if shown():
+            problems.append(f"tippen-{tab}: Ablesung bleibt nach dem zweiten Tipp stehen")
+        page.close()
     # Gezeigter Tag im Kopf: zurück, vor, heute; ältere Tage aus Stundenwerten; Schluss beim ersten Tag mit Daten
     get = lambda page, sel: page.evaluate(f"() => {ROOT_JS}.querySelector(\"{sel}\")?.textContent ?? ''")
     flag = lambda page, sel: page.evaluate(f"() => {ROOT_JS}.querySelector(\"{sel}\").disabled")

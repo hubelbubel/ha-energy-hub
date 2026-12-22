@@ -395,3 +395,80 @@ test("Reiterleiste: drei Bereiche, jeder mit eigenem Symbol", () => {
   assert.ok(icons.every((svg) => svg.startsWith("<svg")));
   assert.equal(new Set(icons).size, 3);
 });
+
+test("historyGrid: ohne Wert des Sensors bleibt eine Lücke statt der alten Zahl", () => {
+  const MIN5 = 300e3;
+  // Akku entlädt mit 1.600 W, dann meldet sein Sensor nichts mehr
+  const raw = [[T0, "-1600"], [T0 + 2 * MIN5, "unavailable"]];
+  const charge = m.historyGrid(null, raw, T0, MIN5, 5, T0 + 5 * MIN5);
+  assert.deepEqual(charge, [-1600, -1600, null, null, null]);
+  // ohne Wert zählt der Akku als 0, wie im Regler: Verlauf und Kachel zeigen dasselbe
+  assert.deepEqual(m.balanceSeries([-308, -308, -308, -308, -308], charge), [-1908, -1908, -308, -308, -308]);
+});
+
+test("historyGrid: zeitgewichtet, kurze Spitzen zählen nur ihre Dauer", () => {
+  const MIN5 = 300e3;
+  const raw = [[T0, "0"], [T0 + 60e3, "3000"], [T0 + 90e3, "0"]];
+  assert.deepEqual(m.historyGrid(null, raw, T0, MIN5, 2, T0 + 2 * MIN5, 2), [600, 0]);
+});
+
+test("historyGrid: Statistik füllt am Ende höchstens zwei Raster auf", () => {
+  const row = (b, v) => [T0 + b * HOUR, v, HOUR];
+  assert.deepEqual(m.historyGrid([row(0, 1), row(1, 2)], null, T0, HOUR, 5, T0 + 4 * HOUR), [1, 2, 2, 2, null]);
+  assert.deepEqual(m.historyGrid([row(0, 1), row(1, 2)], null, T0, HOUR, 5, T0 + 5 * HOUR), [1, 2, null, null, null]);
+});
+
+test("segments: zusammenhängende Stücke ohne Lücken", () => {
+  assert.deepEqual(m.segments([null, 1, 2, null, 3]), [[1, 2], [4, 4]]);
+  assert.deepEqual(m.segments([null]), []);
+});
+
+/** Diagramm mit 10 Rastern zu je 30 Pixeln; log enthält, was gezeigt wird. */
+function readoutHost(host = { getBoundingClientRect: () => ({ left: 0 }) }, t0 = 0) {
+  const log = [];
+  m.bindReadout(host, {
+    g: { n: 10, t0, step: 1 },
+    at: (px) => (px < 0 || px >= 300 ? null : Math.floor(px / 30)),
+    x: (i) => (i + 0.5) * 30,
+    show: (i) => { log.push(i); },
+    hide: () => { log.push("zu"); },
+  });
+  const finger = (type, x) => host[`on${type}`]?.({ clientX: x, pointerType: "touch" });
+  return { host, log, finger };
+}
+
+test("Ablesung: ein Tipp zeigt sie, sie bleibt stehen, der zweite Tipp schließt", () => {
+  const { host, log, finger } = readoutHost();
+  finger("pointerdown", 100);
+  finger("pointerup", 100);
+  finger("pointerleave", 100);
+  assert.deepEqual(log, [3]);
+  // Neu gezeichnet, das Fenster ist um zwei Raster weitergerückt: dieselbe Uhrzeit
+  const again = readoutHost(host, 2);
+  assert.deepEqual(again.log, [1]);
+  again.finger("pointerdown", 50);
+  again.finger("pointerup", 50);
+  assert.deepEqual(again.log, [1, "zu"]);
+  assert.equal(host.readoutAt, null);
+});
+
+test("Ablesung: waagrecht wischen verschiebt sie, Blättern der Seite öffnet nichts", () => {
+  const { log, finger } = readoutHost();
+  finger("pointerdown", 10);
+  finger("pointermove", 100);
+  finger("pointermove", 200);
+  finger("pointerup", 200);
+  assert.deepEqual(log, [3, 6]);
+  const other = readoutHost();
+  other.finger("pointerdown", 100);
+  other.finger("pointercancel", 100);
+  other.finger("pointerup", 100);
+  assert.deepEqual(other.log, []);
+});
+
+test("Ablesung: die Maus zeigt sie beim Überfahren", () => {
+  const { host, log } = readoutHost();
+  host.onpointermove({ clientX: 40, pointerType: "mouse" });
+  host.onpointerleave({ pointerType: "mouse" });
+  assert.deepEqual(log, [1, "zu"]);
+});

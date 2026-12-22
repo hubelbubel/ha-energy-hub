@@ -141,6 +141,14 @@ ENTITY_KEYS = (
     c.CONF_ENT_EXPORT_ENERGY_TOTAL,
 )
 
+# Seit 1.0 zeigt Solar den Wechselrichter, seine Felder stehen in keinem Formular mehr
+_OLD_KEYS = (
+    c.CONF_ENT_INV_STATUS, c.CONF_ENT_MPPT1_POWER, c.CONF_ENT_MPPT1_VOLTAGE, c.CONF_ENT_MPPT1_CURRENT,
+    c.CONF_ENT_MPPT2_POWER, c.CONF_ENT_MPPT2_VOLTAGE, c.CONF_ENT_MPPT2_CURRENT, c.CONF_ENT_GRID_FREQUENCY,
+)
+# Felder, deren Entität es geben muss; das Wichtigste für die Regelung hat eigene Meldungen
+CHECKED_KEYS = tuple(key for key in ENTITY_KEYS if key not in _OLD_KEYS and key != c.CONF_ENT_SURPLUS)
+
 SETTING_KEYS = (
     c.CONF_BOOST_ON_W,
     c.CONF_BOOST_ON_LEARNED,
@@ -316,6 +324,9 @@ class Controller:
             "mode": MODE_NORMAL,
             "mode_since": dt_util.now().isoformat(),
             "shift_base": None,
+            # Was wirklich an der Wärmepumpe steht, wenn es nicht der Normalbetrieb ist:
+            # {actuator, entity, mode}. Damit lässt es sich zurücknehmen, wenn der Eingriff wechselt.
+            "applied": None,
             "log": [],
             # Anordnung der PV-Kacheln bis 0.9; liest Solar beim ersten Start, hier nicht mehr benutzt
             "pv_grid": {},
@@ -339,6 +350,7 @@ class Controller:
         }
         if self._data["mode"] not in c.MODES:
             self._data["mode"] = MODE_NORMAL
+        self._infer_applied(stored)
         self._started_at = dt_util.now()
         if not self._data["automation"] and not self._data.get("automation_since"):
             self._data["automation_since"] = self._started_at.isoformat()
@@ -355,6 +367,39 @@ class Controller:
             )
 
         self._unsubs.append(async_at_started(self.hass, _begin))
+
+    def _infer_applied(self, stored: dict[str, Any]) -> None:
+        """Bis 1.0.0 stand nicht dabei, ob die Vorgabe gesendet war: aus dem letzten Umschalten ableiten."""
+        if "applied" in stored or self.mode == MODE_NORMAL:
+            return
+        last = next((e for e in reversed(self._data["log"]) if e.get("kind") == "switch"), None)
+        if not last or last.get("result") != "sent":
+            return
+        entity = str(last.get("detail") or "").split(" → ")[0]
+        actuator = {"select": c.ACT_SMART_GRID, "number": c.ACT_SHIFT}.get(entity.split(".")[0])
+        if actuator:
+            self._data["applied"] = {"actuator": actuator, "entity": entity, "mode": self.mode}
+
+    async def async_release(self) -> None:
+        """Beim Entfernen der Integration: Vorgabe und Hysterese zurücknehmen, dann ist Schluss."""
+        stored = await self._store.async_load()
+        if not stored:
+            return
+        self._data = {"applied": None, "mode": MODE_NORMAL, "log": [], "shift_base": None, **stored}
+        self._infer_applied(stored)
+        if self._data["applied"]:
+            result, detail = await self._write_normal(self._data["applied"])
+            if result == "failed":
+                _LOGGER.warning("Die Wärmepumpe steht noch auf der letzten Vorgabe von Energy Hub: %s", detail)
+        base, entity_id = self._data.get("dhw_hyst_base"), self.options.get(c.CONF_ENT_DHW_HYST)
+        if base is not None and entity_id:
+            result, detail = await self._write_number(entity_id, float(base))
+            if result == "failed":
+                _LOGGER.warning("Die Warmwasser-Hysterese steht noch vom Nachladen: %s", detail)
+        self._data.update(
+            applied=None, mode=MODE_NORMAL, shift_base=None, dhw_hyst_base=None, dhw_reload_since=None
+        )
+        await self._store.async_save(self._data)
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:
@@ -715,6 +760,8 @@ class Controller:
     async def _decide_and_apply(self, inputs: Inputs, settings: Settings) -> None:
         now = inputs.now
 
+        if not await self._release_old(now):
+            return
         override = self.override
         if override and override.until and now >= override.until:
             await self.async_clear_override(expired=True)
@@ -758,6 +805,55 @@ class Controller:
             return
 
         await self._reconcile(now, override is not None)
+
+    async def _release_old(self, now: datetime) -> bool:
+        """Nimmt die Vorgabe zurück, wenn der Eingriff inzwischen ein anderer ist.
+
+        Ohne das bliebe die Wärmepumpe nach dem Wechsel auf Probebetrieb angehoben oder
+        abgesenkt stehen, weil danach nichts mehr gesendet wird. False: noch nicht gelungen.
+        """
+        applied = self._data.get("applied")
+        o = self.options
+        current = {c.ACT_SMART_GRID: c.CONF_ENT_SMART_GRID, c.ACT_SHIFT: c.CONF_ENT_SHIFT}.get(o[c.CONF_ACTUATOR])
+        if not applied or (
+            applied["actuator"] == o[c.CONF_ACTUATOR] and current and applied["entity"] == o.get(current)
+        ):
+            return True
+        if self._retry_at and now < self._retry_at:
+            return False
+        previous = self.mode
+        result, detail = await self._write_normal(applied)
+        if result == "failed" and self.hass.states.get(applied["entity"]) is not None:
+            self._retry_at = now + timedelta(minutes=c.REAPPLY_MINUTES)
+            self._last_error = detail
+            self._log("error", f"Der Eingriff wurde geändert, die alte Vorgabe „{MODE_LABEL[applied['mode']]}“ "
+                      f"ließ sich aber nicht zurücknehmen. Nächster Versuch um {self._retry_at:%H:%M} Uhr.",
+                      result=result, detail=detail)
+            return False
+        self._retry_at = None
+        self._last_error = None
+        self._data["applied"] = None
+        self._data["shift_base"] = None
+        self._data["mode"] = MODE_NORMAL
+        self._data["mode_since"] = now.isoformat()
+        if result == "failed":
+            self._log("error", f"Der Eingriff wurde geändert. Die alte Stellgröße {applied['entity']} gibt es nicht "
+                      "mehr; bitte an der Wärmepumpe prüfen, ob sie im Normalbetrieb steht.",
+                      result=result, detail=detail)
+            return True
+        self._log("switch", "Der Eingriff wurde in den Einstellungen geändert. Die alte Vorgabe ist zurückgenommen.",
+                  mode_from=previous, mode_to=MODE_NORMAL, result=result, detail=detail)
+        return True
+
+    async def _write_normal(self, applied: dict[str, Any]) -> tuple[str, str | None]:
+        """Stellt eine früher gesetzte Stellgröße auf den Normalbetrieb."""
+        entity_id = applied["entity"]
+        if applied["actuator"] == c.ACT_SMART_GRID:
+            return await self._write_smart_grid(entity_id, MODE_NORMAL)
+        base = self._data.get("shift_base")
+        if base is None:
+            return "sent", f"{entity_id}: Grundwert unbekannt, nichts verstellt"
+        return await self._write_number(entity_id, float(base))
 
     async def _reconcile(self, now: datetime, override_active: bool) -> None:
         """Setzt die Vorgabe erneut, wenn sie an der Wärmepumpe verloren ging."""
@@ -892,11 +988,7 @@ class Controller:
         state = self.hass.states.get(entity_id)
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE, ""):
             return "failed", f"{entity_id} ist nicht verfügbar."
-        low, high = state.attributes.get("min"), state.attributes.get("max")
-        if low is not None:
-            value = max(float(low), value)
-        if high is not None:
-            value = min(float(high), value)
+        value = self._within(entity_id, value)
         try:
             await self.hass.services.async_call(
                 "number", "set_value", {"entity_id": entity_id, "value": value}, blocking=True
@@ -950,6 +1042,13 @@ class Controller:
             out.append(f"Die Warmwasser-Hysterese ({o[c.CONF_ENT_DHW_HYST]}) ist nicht verfügbar.")
         elif self._reload_error:
             out.append(f"Die Warmwasser-Hysterese ließ sich nicht setzen: {self._reload_error}")
+        gone = sorted({
+            str(o[k]) for k in CHECKED_KEYS
+            if o.get(k) and k != key and self.hass.states.get(str(o[k])) is None
+        })
+        if gone:
+            out.append(f"In den Einstellungen stehen Entitäten, die es nicht gibt: {', '.join(gone)}. "
+                       "Vermutlich wurden sie umbenannt; bitte in den Einstellungen neu wählen.")
         service = self.notify_service
         if service and not self.hass.services.has_service("notify", service):
             out.append(f"Der Benachrichtigungsdienst (notify.{service}) ist nicht vorhanden.")
@@ -1171,8 +1270,45 @@ class Controller:
             value, _unit = self._number(c.CONF_ENT_SHIFT)
             if value is None:
                 return None, ""
-            return abs(value - self._shift_target(mode, base)) < 0.05, f"{value:g}"
+            target = self._within(str(o.get(c.CONF_ENT_SHIFT)), self._shift_target(mode, base))
+            return abs(value - target) < 0.05, f"{value:g}"
         return None, ""
+
+    def _within(self, entity_id: str, value: float) -> float:
+        """Begrenzt einen Wert auf Minimum und Maximum der Zahl-Entität."""
+        state = self.hass.states.get(entity_id)
+        low, high = (state.attributes.get("min"), state.attributes.get("max")) if state else (None, None)
+        if low is not None:
+            value = max(float(low), value)
+        if high is not None:
+            value = min(float(high), value)
+        return value
+
+    def _remember_applied(self, actuator: str, entity_id: str, mode: str) -> None:
+        self._data["applied"] = (
+            None if mode == MODE_NORMAL else {"actuator": actuator, "entity": entity_id, "mode": mode}
+        )
+
+    async def _write_smart_grid(self, entity_id: str, mode: str) -> tuple[str, str | None]:
+        """Stellt die Smart-Grid-Auswahl; Fehler kommen als ('failed', Grund) zurück."""
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state == STATE_UNAVAILABLE:
+            return "failed", f"{entity_id} ist nicht verfügbar."
+        offered = list(state.attributes.get("options") or [])
+        option = self._smart_grid_option(mode, offered)
+        if option not in offered:
+            return "failed", f"Die Option „{option}“ gibt es bei {entity_id} nicht."
+        try:
+            await self.hass.services.async_call(
+                "select", "select_option", {"entity_id": entity_id, "option": option}, blocking=True
+            )
+        except HomeAssistantError as err:
+            return "failed", str(err)
+        detail = f"{entity_id} → {option}"
+        configured = match_option(self._smart_grid_option(mode), offered)
+        if option != configured:
+            detail += f" (die Option „{configured}“ gibt es nicht)"
+        return "sent", detail
 
     async def _apply(self, mode: str, *, reapply: bool = False) -> tuple[str, str | None]:
         """Schreibt die Vorgabe. Liefert ('sent'|'simulated'|'failed', Detail)."""
@@ -1185,24 +1321,10 @@ class Controller:
                 entity_id = o.get(c.CONF_ENT_SMART_GRID)
                 if not entity_id:
                     return "failed", "Es ist keine Smart-Grid-Entität eingestellt."
-                state = self.hass.states.get(entity_id)
-                if state is None or state.state == STATE_UNAVAILABLE:
-                    return "failed", f"{entity_id} ist nicht verfügbar."
-                offered = list(state.attributes.get("options") or [])
-                option = self._smart_grid_option(mode, offered)
-                if option not in offered:
-                    return "failed", f"Die Option „{option}“ gibt es bei {entity_id} nicht."
-                await self.hass.services.async_call(
-                    "select",
-                    "select_option",
-                    {"entity_id": entity_id, "option": option},
-                    blocking=True,
-                )
-                detail = f"{entity_id} → {option}"
-                configured = match_option(self._smart_grid_option(mode), offered)
-                if option != configured:
-                    detail += f" (die Option „{configured}“ gibt es nicht)"
-                return "sent", detail
+                result, detail = await self._write_smart_grid(entity_id, mode)
+                if result != "failed":
+                    self._remember_applied(actuator, entity_id, mode)
+                return result, detail
 
             entity_id = o.get(c.CONF_ENT_SHIFT)
             if not entity_id:
@@ -1214,16 +1336,12 @@ class Controller:
             base = self._data.get("shift_base")
             if base is None or (self.mode == MODE_NORMAL and not reapply):
                 base = value
-            target = self._shift_target(mode, base)
-            low, high = state.attributes.get("min"), state.attributes.get("max")
-            if low is not None:
-                target = max(float(low), target)
-            if high is not None:
-                target = min(float(high), target)
+            target = self._within(entity_id, self._shift_target(mode, base))
             await self.hass.services.async_call(
                 "number", "set_value", {"entity_id": entity_id, "value": target}, blocking=True
             )
             self._data["shift_base"] = None if mode == MODE_NORMAL else base
+            self._remember_applied(actuator, entity_id, mode)
             return "sent", f"{entity_id} → {target:g} (Grundwert {base:g})"
         except HomeAssistantError as err:
             return "failed", str(err)
