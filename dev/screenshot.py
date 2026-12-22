@@ -31,6 +31,9 @@ SHOTS = [
     ("power-desktop-light", 1360, 900, "?tab=power&mode=boost&theme=light"),
     ("power-desktop-dark", 1360, 900, "?tab=power&mode=setback&theme=dark"),
     ("power-mobile-dark", 390, 844, "?tab=power&mode=normal&theme=dark"),
+    ("vorrang-mobile-dark", 390, 844, "?tab=priority&mode=boost&theme=dark"),
+    ("vorrang-desktop-light", 1360, 900, "?tab=priority&mode=boost&theme=light"),
+    ("vorrang-mobile-empty", 390, 844, "?tab=priority&mode=empty&theme=dark"),
     ("overview-desktop-empty", 1360, 900, "?tab=overview&mode=empty"),
     ("desktop-light-boost", 1360, 900, "?tab=heat&mode=boost&theme=light"),
     # zweite Stufe: stark angehoben
@@ -220,6 +223,31 @@ with sync_playwright() as p:
     page.wait_for_timeout(200)
     if "tab=heat" not in page.url:
         problems.append(f"reiter: Adresse nach Wechsel {page.url}")
+    page.close()
+    # Vorrang: Formular öffnen, ausfüllen und speichern; der Befehl muss alle Angaben tragen
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.clock.set_fixed_time(FIXED)
+    page.on("pageerror", lambda e: problems.append(f"vorrang: {e}"))
+    rufe = []
+    page.on("console", lambda m: m.text.startswith("WS") and rufe.append(m.args[1].json_value()))
+    page.goto(base + "?tab=priority&mode=boost&theme=dark")
+    page.wait_for_timeout(500)
+    page.get_by_role("button", name="Eintrag hinzufügen").click()
+    page.screenshot(path=str(OUT / "vorrang-formular.png"))
+    page.get_by_label("Name").fill("Trockner")
+    page.get_by_label("Was soll passieren?").select_option("notify")
+    page.get_by_label("Leistung, höchstens (W)").fill("900")
+    page.get_by_role("button", name="Speichern").click()
+    page.get_by_role("button", name="Badheizung nach oben").click()
+    page.get_by_role("button", name="Badheizung bearbeiten").click()
+    page.screenshot(path=str(OUT / "vorrang-bearbeiten.png"))
+    page.get_by_role("button", name="Löschen").click()
+    page.get_by_role("button", name="Wirklich löschen").click()
+    page.wait_for_timeout(200)
+    got = [(r["type"].split("/")[1], r.get("entry_id") or (r["entry"]["name"], r["entry"]["kind"], r["entry"]["power_w"])) for r in rufe]
+    want = [("priority_save", ("Trockner", "notify", 900)), ("priority_move", "bad1"), ("priority_delete", "bad1")]
+    if got != want:
+        problems.append(f"vorrang: Befehle {got}")
     page.close()
     # Karte fürs Dashboard und Klick auf Werte im Schema: Panel und Karte öffnen den Dialog der Entität
     for name, w, h, query, host in (

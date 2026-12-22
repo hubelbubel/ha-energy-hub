@@ -1,11 +1,13 @@
 """Konstanten für Energy Hub."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 from .alerts import LEVEL_ISSUES
 from .logic import MODE_BOOST, MODE_NORMAL, MODE_SETBACK, MODE_STRONG
 
 DOMAIN = "energy_hub"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 TITLE = "Energy Hub"
 
 PANEL_URL_PATH = "energy-hub"
@@ -19,6 +21,7 @@ STORAGE_KEY = f"{DOMAIN}.state"
 LOG_LIMIT = 500
 EVALUATE_SECONDS = 30
 REAPPLY_MINUTES = 5
+REAPPLY_DELTA = timedelta(minutes=REAPPLY_MINUTES)
 # So lange gilt der letzte Wert des Überschuss-Sensors weiter, wenn er ausfällt
 SURPLUS_GAP_MINUTES = 3
 # Gelerntes (Leistung der Wärmepumpe, Kapazität des Akkus) wird höchstens so oft gespeichert
@@ -26,6 +29,7 @@ LEARN_SAVE_MINUTES = 10
 
 # Regelzustände (definiert in logic.py, damit die Logik ohne HA testbar bleibt)
 MODES = (MODE_NORMAL, MODE_BOOST, MODE_STRONG, MODE_SETBACK)
+RAISED_MODES = (MODE_BOOST, MODE_STRONG)
 
 # Stellgröße
 ACT_DRY_RUN = "dry_run"
@@ -64,6 +68,8 @@ CONF_BATTERY_SIGN = "battery_sign"
 CONF_ENT_BATTERY_SOC = "ent_battery_soc"
 CONF_ENT_HOUSE = "ent_house_power"
 CONF_ENT_WALLBOX = "ent_wallbox_power"
+# Seriennummer oder MQTT-Thema des go-e-Chargers, leer = aus der Wallbox-Entität
+CONF_GOE_TOPIC = "goe_topic"
 CONF_CONSUMERS = "consumers"
 
 GRID_IMPORT_POSITIVE = "import_positive"
@@ -82,6 +88,7 @@ CONF_EXPORT_EXTRA = "export_extra"
 
 # --- Photovoltaik ----------------------------------------------------------
 CONF_SURPLUS_SOURCE = "surplus_source"
+# Nur noch in 1.1 gewählt; bestimmt die erste Reihenfolge der Prioritätenliste
 CONF_SURPLUS_WITHOUT_WALLBOX = "surplus_without_wallbox"
 CONF_SURPLUS_IGNORE = "surplus_ignore"
 CONF_ENT_SURPLUS = "ent_pv_surplus"

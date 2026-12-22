@@ -15,6 +15,9 @@ custom_components/energy_hub/
   logic.py          Entscheidung aus Messwerten + Einstellungen – rein, ohne HA-Importe
   alerts.py         Auffälligkeiten und Benachrichtigungen (Prüfungen, Wiederholsperre) – rein, ohne HA-Importe
   controller.py     liest Messwerte, ruft logic auf, stellt die Wärmepumpe, führt nach, schreibt das Logbuch
+  priority.py       Prioritätenliste: was für wen übrig ist, Schalten, Werte für den go-e – rein, ohne HA-Importe
+  priority_control.py  dieselbe Liste an HA: Messwerte, schalten, melden, alle 5 s an den go-e senden (mqtt.publish)
+  entity.py         Basis der Entitäten, dazu Entitäten je Eintrag der Liste
   config_flow.py    Einrichtung in 9 Schritten; Optionen zeigen dieselben Formulare
   websocket_api.py  Schnittstelle Panel ↔ Regler
   const.py          Konstanten, Standardwerte, VERSION, STORAGE_VERSION
@@ -30,13 +33,14 @@ docs/                       Screenshots für die README
 
 ## Regeln für Änderungen
 
-- **`logic.py` und `alerts.py` bleiben frei von Home-Assistant-Importen**, damit sie ohne HA testbar sind. Der Kontakt zu HA gehört in `controller.py` und `websocket_api.py`.
+- **`logic.py`, `alerts.py` und `priority.py` bleiben frei von Home-Assistant-Importen**, damit sie ohne HA testbar sind. Der Kontakt zu HA gehört in `controller.py` und `websocket_api.py`.
 - **Die Texte für Einrichtung und Optionen stehen in `dev/build_translations.py`.** Nach jeder Änderung dort `python3 dev/build_translations.py` ausführen und beide erzeugten JSON-Dateien mit committen.
 - **Panel:** Rechenfunktionen werden als `export function …` aus `energy-hub-panel.js` exportiert und in `tests/*.mjs` direkt getestet. Neue Rechnungen gehören in solche reinen Funktionen, nicht in die Darstellung. Design „Anthrazit & Gold“: Tokens `--ds-*` (Abschrift aus `ha-mova-vacuum-card/frontend/src/design.ts`, gemeinsam ändern), Attribut `hell`, Reiter `TABS` unten als `.nav`, gezeigter Tag im Kopf. Keine externen Bibliotheken und kein Bundler.
 - **Die Version steht an vier Stellen:** `const.py` (`VERSION`), `manifest.json`, `dev/preview.html` und README („Stand“). Bei einer neuen Version alle vier ändern. `VERSION` dient auch als Cache-Buster für die Panel-URL. Jede neue Version bekommt im selben Commit einen Abschnitt in `CHANGELOG.md` („## 0.5.3 – Datum“, darunter Punkte für Nutzer, deutsch, ohne Interna); ein Test prüft das. Nach dem Push auf `main` legt die CI zur Version in `manifest.json` ein Release an (Tag ohne „v“, etwa `0.5.3`) und nimmt diesen Abschnitt als Text, den Home Assistant beim Update anzeigt. Nur Releases bietet der Marketplace als Update an.
 - **Diagnose:** `diagnose.py` ist der gemeinsame Teil aller Integrationen (Abschrift aus `ha-integration-vorlage`, dort getestet, gemeinsam ändern), `diagnostics.py` ergänzt die eigenen Teile. Der Nutzer schickt nur diese Datei: Neue Zustände und Quellen dort aufnehmen. Teile als `lambda`, weil sie erst bei geladenem Eintrag gerechnet werden.
+- **Prioritätenliste:** Eine Regel für alle: Wer unten steht, weicht, sein Verbrauch zählt für die oberen als übrig (`below`). Das gilt auch für den Überschuss der Wärmepumpe (`surplus_parts`) und `pGrid` der Wallbox. Der eigene Verbrauch der Wallbox bleibt in `pGrid`. Die Formel gleicht der früheren go-e-Automation des Nutzers; ein Test vergleicht beide, nicht ohne Auftrag ändern.
 - Ändert sich das Format der gespeicherten Daten (`Store` im Controller), `STORAGE_VERSION` erhöhen und die Migration bedenken.
-- Die Integration bleibt **herstellerneutral**. Sie arbeitet nur mit Entitäten, die bei der Einrichtung ausgewählt werden, und spricht nicht selbst Modbus. Dimplex, ZCS Azzurro und Tigo sind nur die Vorschläge und Beispiele.
+- Die Integration bleibt **herstellerneutral**. Sie arbeitet nur mit Entitäten, die bei der Einrichtung ausgewählt werden, und spricht nicht selbst Modbus. Ausnahme auf Wunsch des Nutzers: Werte an einen go-e-Charger über `mqtt.publish`. Dimplex, ZCS Azzurro und Tigo sind nur die Vorschläge und Beispiele.
 - **Strom der Wärmepumpe:** Leistungen, die eine Wärmepumpe nur ausrechnet (Dimplex Register 377), fallen im Stillstand nicht auf 0 (an der Anlage 820 W bei 50 W an der Klemme) und täuschten Überschuss vor. Deshalb zählt `Controller._heat_pump_w` die Leistung nur bei laufendem Verdichter, gelernt wird nur im Lauf, und ein Wechsel der Leistungs-Entität verwirft das Gelernte (`run_entity` im Store). Empfohlen ist eine Stromklemme; die des Nutzers erfasst auch die Flanschheizung und setzt ihren kWh-Zähler monatlich zurück. Leistungs- und Arbeitszahl gehören in die Integration der Wärmepumpe, nicht in den Hub. README „Strom der Wärmepumpe: gemessen oder gerechnet“.
 - **Sicherheit der Anlage:** Standard ist der Probebetrieb, in dem nichts an die Wärmepumpe gesendet wird. Das bleibt so. Die Mindesthaltezeit gegen Takten des Verdichters darf nicht umgangen werden. Jede Schaltung braucht eine Begründung im Logbuch.
 - Unterstützt wird Home Assistant ab 2025.1 (`hacs.json`). Keine neueren HA-APIs ohne Rückfall verwenden.

@@ -83,6 +83,7 @@ FIELDS: dict[str, list[tuple[str, Any, bool]]] = {
         (c.CONF_ENT_BATTERY_SOC, _entity("sensor"), False),
         (c.CONF_ENT_HOUSE, _entity("sensor"), False),
         (c.CONF_ENT_WALLBOX, _entity("sensor"), False),
+        (c.CONF_GOE_TOPIC, selector.TextSelector(), False),
         (c.CONF_ENT_GRID_IMPORT_ENERGY, _entity("sensor"), False),
         (c.CONF_ENT_GRID_EXPORT_ENERGY, _entity("sensor"), False),
         (c.CONF_ENT_PV_ENERGY, _entity("sensor"), False),
@@ -96,7 +97,6 @@ FIELDS: dict[str, list[tuple[str, Any, bool]]] = {
     ],
     STEP_PV: [
         (c.CONF_SURPLUS_SOURCE, _select((c.SURPLUS_FROM_GRID, c.SURPLUS_FROM_SENSOR), "surplus_source"), True),
-        (c.CONF_SURPLUS_WITHOUT_WALLBOX, selector.BooleanSelector(), True),
         (
             c.CONF_SURPLUS_IGNORE,
             selector.EntitySelector(selector.EntitySelectorConfig(domain=["sensor"], multiple=True)),

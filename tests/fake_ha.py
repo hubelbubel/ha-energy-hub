@@ -79,6 +79,8 @@ class Services:
             self.hass.states.set(data["entity_id"], data["option"])
         if (domain, service) == ("number", "set_value"):
             self.hass.states.set(data["entity_id"], data["value"])
+        if domain == "homeassistant" and service in ("turn_on", "turn_off"):
+            self.hass.states.set(data["entity_id"], "on" if service == "turn_on" else "off")
 
 
 class Bus:

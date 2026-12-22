@@ -2,6 +2,13 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.2.0 – 2026-12-22
+
+- Neuer Bereich „Vorrang“: eine Prioritätenliste, wer den PV-Überschuss zuerst bekommt. Einträge anlegen, nach oben und unten schieben, bearbeiten und einzeln abschalten, auch über einen Schalter je Eintrag.
+- Ein Eintrag schaltet ein Gerät (etwa die Badheizung) oder meldet nur, dass genug Strom da ist (etwa für die Waschmaschine). Je Eintrag gibt es Leistung, Bedingung (etwa Bad unter 27 °C), Zeiten und Mindestlaufzeit.
+- Energy Hub kann einen go-e-Charger nach Überschuss führen und ersetzt die Automation dafür. Dazu gibt es „Anpassung Ladeleistung“ als Schieberegler sowie die Schalter „Wallbox nach Überschuss“ und „Wallbox dem Akku vorziehen“. Ab Werk ist das aus. Vor dem Einschalten eine eigene go-e-Automation abschalten, sonst senden beide.
+- „Wallbox herausrechnen“ (Photovoltaik) gibt es nicht mehr. Dafür zählt jetzt die Reihenfolge von Wärmepumpe und Wallbox in der Liste; die bisherige Einstellung wird übernommen.
+
 ## 1.1.0 – 2026-12-22
 
 - Energy Hub rechnet den PV-Überschuss jetzt selbst aus dem Netzanschluss. Ein eigener Template-Sensor dafür ist nicht mehr nötig. Umstellen unter Konfigurieren → Photovoltaik mit „Aus dem Netzanschluss rechnen“. Wer nichts ändert, behält seinen Sensor.

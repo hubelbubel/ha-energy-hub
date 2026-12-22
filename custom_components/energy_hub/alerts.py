@@ -363,6 +363,7 @@ def entry_title(kind: str, mode_from: str | None, mode_to: str | None) -> str:
         "override": "Handbetrieb", "automation": "Automatik", "error": "Fehler", "reapply": "Erneut gesetzt",
         "dhw_start": "Warmwasser nachladen", "dhw_end": "Nachladen beendet",
         "alert": "Auffällig", "alert_end": "Wieder in Ordnung",
+        "load_on": "Eingeschaltet", "load_off": "Ausgeschaltet", "load_ready": "Jetzt möglich",
     }.get(kind, "Hinweis")
 
 

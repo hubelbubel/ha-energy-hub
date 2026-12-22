@@ -1,4 +1,4 @@
-"""Problem-Sensor: an, wenn etwas die Regelung behindert. Grundlage für eigene Benachrichtigungen."""
+"""Problem-Sensor und je Eintrag der Prioritätenliste, ob er gerade dran ist."""
 from __future__ import annotations
 
 from typing import Any
@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .controller import Controller
+from .entity import LoadEntity, async_sync_loads
 from .sensor import device_info
 
 
@@ -16,6 +17,7 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     async_add_entities([ProblemSensor(entry.runtime_data, entry)])
+    async_sync_loads(hass, entry, async_add_entities, "binary_sensor", LoadSensor)
 
 
 class ProblemSensor(BinarySensorEntity):
@@ -45,3 +47,13 @@ class ProblemSensor(BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"problems": self._controller.problems}
+
+
+class LoadSensor(LoadEntity, BinarySensorEntity):
+    """An, solange der Eintrag dran ist: Gerät vom Energy Hub eingeschaltet oder genug Überschuss dafür."""
+
+    _suffix = " bei Überschuss"
+
+    @property
+    def is_on(self) -> bool:
+        return self._controller.priority.is_on(self._load_id)

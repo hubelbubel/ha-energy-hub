@@ -320,6 +320,7 @@ export function csvCell(v) {
 export function entryTitle(e) {
   if (e.kind === "alert") return e.title || "Auffällig";
   if (e.kind === "alert_end") return "Wieder in Ordnung";
+  if (e.title) return e.title; // Prioritätenliste: „Badheizung eingeschaltet“
   if (e.kind === "switch") {
     if (e.to === "strong") return "Stark angehoben";
     if (e.to === "boost") return e.from === "strong" ? "Zurück auf Anheben" : "Angehoben";
@@ -1180,14 +1181,73 @@ export function heatFindings(agg) {
   return out;
 }
 
+/* ------------------------------------------------------------------ Vorrang */
+
+const LOAD_KIND = { heat_pump: "führt die Regelung im Bereich Wärme", wallbox: "regelt sich selbst", switch: "wird geschaltet", notify: "nur Benachrichtigung" };
+export const LOAD_DEFAULTS = { kind: "switch", name: "", power_w: 1000, switch_entity: "", power_entity: "", before_battery: false,
+  limit_entity: "", limit_below: "", on_min: 5, off_min: 5, hold_min: 10 };
+
+/** „1.200 W Überschuss“ oder „300 W Bezug“ aus einem Netzwert mit Bezug als Plus. */
+export function gridWords(w) {
+  return `${fmtW(Math.abs(w))} ${w < 0 ? "Überschuss" : "Bezug"}`;
+}
+
+/** Was der go-e gerade bekommt, als Satz. */
+export function wallboxText(entry, wallbox) {
+  if (!wallbox.topic) return "Kein go-e-Charger erkannt. Er wird im Schritt Strom hinterlegt; der Platz in der Liste zählt trotzdem.";
+  if (!entry.active) return "Abgeschaltet: Der go-e bekommt keine Werte vom Energy Hub.";
+  if (wallbox.error) return wallbox.error;
+  if (!wallbox.sent) return "Die ersten Werte werden gleich gesendet.";
+  return `Der go-e rechnet mit ${gridWords(wallbox.sent.pGrid)}.${entry.draw_w >= 100 ? ` Er lädt mit ${fmtW(entry.draw_w)}.` : ""}`;
+}
+
+/** Was der Schieberegler bewirkt. */
+export function offsetText(w) {
+  if (!w) return "Das Auto bekommt genau den Überschuss.";
+  return w > 0
+    ? `Das Auto lädt mit ${fmtW(w)} mehr als dem Überschuss; sie kommen aus Akku oder Netz.`
+    : `${fmtW(-w)} vom Überschuss bleiben für Akku oder Einspeisung.`;
+}
+
+/** Zeilen der Prioritätenliste mit Platz, Untertitel, Status und möglichen Bewegungen. */
+export function priorityRows(priority) {
+  const entries = (priority?.entries || []).filter((e) => e.shown !== false);
+  return entries.map((e, i) => {
+    const sub = [LOAD_KIND[e.kind]];
+    if (e.kind === "switch" || e.kind === "notify") sub.unshift(`bis ${fmtW(e.power_w)}`);
+    if (e.before_battery && e.kind !== "heat_pump") sub.push("vor dem Akku");
+    return {
+      id: e.id, kind: e.kind, name: e.name, rank: i + 1, active: Boolean(e.active), on: Boolean(e.on),
+      sub: sub.join(", "), text: e.kind === "wallbox" ? wallboxText(e, priority.wallbox) : e.text || "Wird beim nächsten Durchgang geprüft.",
+      up: i > 0, down: i < entries.length - 1, editable: e.kind === "switch" || e.kind === "notify",
+      toggle: e.kind !== "wallbox" || Boolean(priority.wallbox.topic),
+    };
+  });
+}
+
+/** Entitäten für eine Auswahl: nach Art gefiltert, nach Namen sortiert; die gewählte bleibt immer drin. */
+export function entityOptions(states, type, current) {
+  const fits = {
+    switch: (id) => /^(switch|input_boolean|light|fan)\./.test(id),
+    power: (id, a) => id.startsWith("sensor.") && ["W", "kW"].includes(a.unit_of_measurement),
+    limit: (id, a) => /^(sensor|input_number|number)\./.test(id) && Boolean(a.unit_of_measurement) && !["W", "kW", "Wh", "kWh"].includes(a.unit_of_measurement),
+  }[type];
+  const out = Object.entries(states || {})
+    .filter(([id, st]) => fits(id, st.attributes || {}))
+    .map(([id, st]) => ({ id, name: st.attributes?.friendly_name || id }));
+  if (current && !out.some((o) => o.id === current)) out.push({ id: current, name: current });
+  return out.sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
 /* ------------------------------------------------------------- Photovoltaik */
 /* ------------------------------------------------------------------ Reiter */
 
-export const TABS = [["overview", "Übersicht"], ["power", "Strom"], ["heat", "Wärme"]];
+export const TABS = [["overview", "Übersicht"], ["power", "Strom"], ["priority", "Vorrang"], ["heat", "Wärme"]];
 
 const NAV_ICON = {
   overview: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
   power: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
+  priority: '<path d="M10 6h10M10 12h7M10 18h4M5 4.5v15M2.8 7 5 4.5 7.2 7"/>',
   heat: '<path d="M12 3c.5 3-3 5-3 9a3 3 0 0 0 6 0c0-1.5-.7-2.5-1.2-3.4M12 21c3.9 0 6.5-2.7 6.5-6.5 0-4.6-3.6-7-6.5-11.5"/>',
 };
 
@@ -1200,7 +1260,7 @@ export function navIcon(id) {
 export function tabFromQuery(search) {
   const raw = new URLSearchParams(search || "").get("tab");
   if (!raw) return null;
-  const alias = { uebersicht: "overview", "übersicht": "overview", strom: "power", waerme: "heat", "wärme": "heat" };
+  const alias = { uebersicht: "overview", "übersicht": "overview", strom: "power", waerme: "heat", "wärme": "heat", vorrang: "priority" };
   const key = alias[raw.toLowerCase()] ?? raw.toLowerCase();
   return TABS.some(([k]) => k === key) ? key : null;
 }
@@ -1480,8 +1540,41 @@ th:last-child, td:last-child { text-align: left; }
 .by-day { transition: opacity 0.2s; }
 :host([day-busy]) .by-day { opacity: 0.45; }
 
+/* ---- Vorrang ---- */
+.prio { list-style: none; margin: 0; padding: 0; }
+.prio li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; align-items: center; gap: 6px 14px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.prio li:first-child { border-top: 0; }
+.prio .rank-no { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.prio li.on .rank-no { background: var(--ds-gold); color: var(--ds-on-gold); }
+.prio li.off .what { color: var(--ink-2); }
+.prio .what b { font-weight: 600; font-size: 16px; }
+.prio .what small { display: block; color: var(--ink-2); font-size: 13px; }
+.prio .what p { margin: 4px 0 0; font-size: 14px; }
+.prio .acts { display: flex; gap: 4px; }
+.prio .acts button { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 8px; border: 0; border-radius: var(--ds-pill); background: var(--surface-2); color: var(--ink); cursor: pointer; font-size: 13px; font-weight: 600; }
+.prio .acts button:disabled { opacity: 0.3; cursor: default; }
+.wb { display: grid; gap: 18px; max-width: 640px; }
+.wb .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; }
+.wb .line p { margin: 0; }
+.wb .line small, .wb .hint { color: var(--ink-2); font-size: 13px; }
+.wb .hint { margin: 6px 0 0; }
+.wb input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--ds-gold); }
+.form { display: grid; gap: 14px; margin-bottom: 16px; }
+dialog .form label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 0; font-size: 14px; font-weight: 600; }
+dialog .form label.check { grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 10px; }
+dialog .form label small { color: var(--ink-2); font-size: 13px; font-weight: 400; }
+.form input:not([type="checkbox"]), .form select { width: 100%; min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid var(--rule); border-radius: var(--ds-radius-s); background: var(--surface-2); font-size: 16px; font-weight: 400; }
+.form input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--ds-gold); }
+.form .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.form details summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 6px 0; }
+.form details > div { display: grid; gap: 14px; padding-top: 8px; }
+@media (max-width: 600px) {
+  .prio li { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  .prio .acts { grid-column: 2 / -1; }
+}
+
 /* ---- Export ---- */
-dialog { width: min(460px, calc(100vw - 32px)); padding: 22px 24px 20px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--ds-shadow); }
+dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 22px 24px 20px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--ds-shadow); }
 dialog::backdrop { background: rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 dialog h2 { margin-bottom: 8px; font-size: 19px; }
 dialog p { margin: 0 0 14px; color: var(--ink-2); font-size: 14px; }
@@ -1717,6 +1810,7 @@ class EnergyHubPanel extends HTMLElement {
     $.panes = {
       overview: this._buildOverview(settingsHref, nav),
       power: this._buildPower(settingsHref, nav),
+      priority: this._buildPriority(settingsHref, nav),
     };
 
     // Gezeigter Tag im Kopf: Tag davor, Tag danach, zurück zu heute
@@ -1736,7 +1830,7 @@ class EnergyHubPanel extends HTMLElement {
     root.append(
       h("style", {}, STYLE),
       h("header", { class: "bar" }, this._menu, h("h1", {}, "Energie"), $.dayBar, $.exportBtn, gear),
-      $.panes.overview, $.panes.power,
+      $.panes.overview, $.panes.power, $.panes.priority,
       ($.panes.heat = h("main", { hidden: true },
         h("section", { class: "lage" },
           h("div", {},
@@ -1758,7 +1852,7 @@ class EnergyHubPanel extends HTMLElement {
       tablist,
     );
 
-    root.append(this._buildExportDialog(settingsHref, nav));
+    root.append(this._buildExportDialog(settingsHref, nav), ($.loadDialog = h("dialog", { "aria-labelledby": "load-title" })));
 
     this._resize = new ResizeObserver(() => this._drawPlots());
     this._resize.observe($.plots);
@@ -1854,6 +1948,7 @@ class EnergyHubPanel extends HTMLElement {
     this._renderRules();
     this._renderLog(false);
     this._renderLive();
+    this._renderPriority();
     this._renderDay();
   }
 
@@ -2041,6 +2136,9 @@ class EnergyHubPanel extends HTMLElement {
       : e.kind === "switch" ? "M2 6 H12 V8 H2 Z"
       : e.kind === "dhw_start" || e.kind === "dhw_end" ? "M7 1 C5.5 3.5 2.5 6.5 2.5 9 A4.5 4.5 0 0 0 11.5 9 C11.5 6.5 8.5 3.5 7 1 Z"
       : e.kind === "alert" ? "M7 1 A6 6 0 1 0 7.01 1 Z M6.2 3.5 h1.6 v4.6 h-1.6 Z M6.2 9.4 h1.6 v1.6 h-1.6 Z"
+      : e.kind === "load_on" ? "M7 1 A6 6 0 1 0 7.01 1 Z"
+      : e.kind === "load_off" ? "M7 1 A6 6 0 1 0 7.01 1 Z M7 3 A4 4 0 1 0 7.01 3 Z"
+      : e.kind === "load_ready" ? "M7 0.8 L8.8 4.9 L13.2 5.3 L9.9 8.2 L10.9 12.6 L7 10.3 L3.1 12.6 L4.1 8.2 L0.8 5.3 L5.2 4.9 Z"
       : e.kind === "alert_end" ? "M5.6 9.2 L2.8 6.4 L1.6 7.6 L5.6 11.6 L12.4 4.8 L11.2 3.6 Z"
       : "M7 4.5 a2.5 2.5 0 1 0 0.01 0 Z";
     return s("svg", { width: 14, height: 14, viewBox: "0 0 14 14", "aria-hidden": "true" },
@@ -2258,6 +2356,183 @@ class EnergyHubPanel extends HTMLElement {
       ($.oHoursSec = h("section", { class: "sheet by-day" },
         h("div", { class: "sheet-head" }, $.oHoursHead), $.oHours)),
       h("section", {}, h("h2", {}, "Die letzten 7 Tage"), $.oFind));
+  }
+
+  /* ---------------------------------------------------------- Vorrang */
+
+  _buildPriority(settingsHref, nav) {
+    const $ = this.$;
+    $.vError = h("p", { class: "note error", role: "alert", hidden: true });
+    $.vList = h("ol", { class: "prio" });
+    $.vAdd = h("button", { class: "solid more", onclick: () => this._openLoad(null) }, "Eintrag hinzufügen");
+    $.wbText = h("small", {});
+    const toggle = (label, onclick) => h("button", { class: "switch", role: "switch", "aria-checked": "false", "aria-label": label, onclick });
+    $.wbActive = toggle("Wallbox nach Überschuss", () => this._priorityCall("priority_active", { entry_id: "wallbox", active: !this._wallboxEntry().active }));
+    $.wbBattery = toggle("Wallbox dem Akku vorziehen", () => this._priorityCall("wallbox", { before_battery: !this._wallboxEntry().before_battery }));
+    $.wbValue = h("output", {});
+    $.wbHint = h("p", { class: "hint" });
+    $.wbRange = h("input", {
+      type: "range", step: 50, "aria-label": "Anpassung Ladeleistung in Watt",
+      oninput: () => this._showOffset(Number($.wbRange.value)),
+      onchange: () => this._priorityCall("wallbox", { offset_w: Number($.wbRange.value) }),
+    });
+    return h("main", { hidden: true },
+      h("section", {},
+        h("h2", {}, "Wer bekommt den Überschuss zuerst?"),
+        h("p", { class: "reason" }, "Von oben nach unten. Reicht der Strom nicht mehr für alle, geht der unterste Eintrag zuerst aus."),
+        $.vError, $.vList, $.vAdd),
+      ($.wbSec = h("section", {}, h("h2", {}, "Wallbox"),
+        h("div", { class: "wb" },
+          h("div", { class: "line" }, h("div", {}, h("p", {}, "Nach Überschuss laden"), $.wbText), $.wbActive),
+          h("div", { class: "line" }, h("div", {}, h("p", {}, "Dem Akku vorziehen"),
+            h("small", {}, "An: Was der Akku gerade lädt, darf auch das Auto nehmen. Aus: Der Akku lädt zuerst.")), $.wbBattery),
+          h("div", {}, h("div", { class: "line" }, h("p", {}, "Anpassung Ladeleistung"), $.wbValue), $.wbRange, $.wbHint)))),
+      h("section", { class: "solar-link" },
+        h("p", {}, "Netzanschluss, Akku und Wallbox werden im Schritt Strom hinterlegt, das Handy für Benachrichtigungen im Schritt Benachrichtigung."),
+        h("a", { class: "solid", href: settingsHref, onclick: nav }, "Einstellungen")));
+  }
+
+  _wallboxEntry() {
+    return this._snap?.priority?.entries.find((e) => e.kind === "wallbox") || {};
+  }
+
+  /** Befehl an die Liste; liefert die Fehlermeldung oder null. */
+  async _priorityCall(type, data) {
+    const note = this.$.vError;
+    note.hidden = true;
+    try {
+      await this._hass.callWS({ type: `${DOMAIN}/${type}`, ...data });
+      return null;
+    } catch (err) {
+      note.textContent = err?.message || String(err);
+      note.hidden = false;
+      return note.textContent;
+    }
+  }
+
+  _showOffset(w) {
+    this.$.wbValue.textContent = `${w > 0 ? "+" : ""}${fmtW(w)}`;
+    this.$.wbHint.textContent = offsetText(w);
+  }
+
+  _renderPriority() {
+    const $ = this.$;
+    const priority = this._snap.priority;
+    if (!priority) return;
+    const admin = this._hass?.user?.is_admin !== false;
+    const rows = priorityRows(priority);
+    const key = JSON.stringify([rows, admin]);
+    if (key !== this._priorityKey) {
+      this._priorityKey = key;
+      const focus = this.shadowRoot.activeElement?.dataset?.act;
+      const act = (row, name, props, ...children) => h("button", { "data-act": `${row.id}:${name}`, ...props }, ...children);
+      $.vList.replaceChildren(...rows.map((r) => h("li", { class: `${r.on ? "on" : ""}${r.active ? "" : " off"}` },
+        h("span", { class: "rank-no", "aria-label": `Platz ${r.rank}` }, r.rank),
+        h("div", { class: "what" }, h("b", {}, r.name), h("small", {}, r.sub), h("p", {}, r.text)),
+        r.toggle ? act(r, "active", {
+          class: "switch", role: "switch", "aria-checked": String(r.active), "aria-label": `${r.name} nutzen`,
+          onclick: () => this._priorityCall("priority_active", { entry_id: r.id, active: !r.active }),
+        }) : h("span", {}),
+        admin ? h("div", { class: "acts" },
+          act(r, "up", { "aria-label": `${r.name} nach oben`, disabled: !r.up, onclick: () => this._moveLoad(r.id, -1) }, "↑"),
+          act(r, "down", { "aria-label": `${r.name} nach unten`, disabled: !r.down, onclick: () => this._moveLoad(r.id, 1) }, "↓"),
+          r.editable ? act(r, "edit", { "aria-label": `${r.name} bearbeiten`, onclick: () => this._openLoad(r.id) }, "Bearbeiten") : null) : null)));
+      if (focus) $.vList.querySelector(`[data-act="${CSS.escape(focus)}"]`)?.focus();
+    }
+    $.vAdd.hidden = !admin;
+    const wallbox = priority.wallbox;
+    const entry = this._wallboxEntry();
+    $.wbSec.hidden = !wallbox.topic;
+    $.wbText.textContent = wallboxText(entry, wallbox);
+    $.wbActive.setAttribute("aria-checked", String(Boolean(entry.active)));
+    $.wbBattery.setAttribute("aria-checked", String(Boolean(entry.before_battery)));
+    if (this.shadowRoot.activeElement !== $.wbRange || this._offsetShown !== wallbox.offset_w) {
+      this._offsetShown = wallbox.offset_w;
+      $.wbRange.min = -wallbox.offset_limit_w;
+      $.wbRange.max = wallbox.offset_limit_w;
+      $.wbRange.value = wallbox.offset_w;
+      this._showOffset(wallbox.offset_w);
+    }
+  }
+
+  /** Verschiebt um einen sichtbaren Platz; ist die Wallbox ausgeblendet, wird sie übersprungen. */
+  async _moveLoad(id, step) {
+    const entries = this._snap.priority.entries;
+    let at = entries.findIndex((e) => e.id === id);
+    do {
+      if (await this._priorityCall("priority_move", { entry_id: id, step })) return;
+      at += step;
+    } while (entries[at]?.shown === false);
+  }
+
+  /** Formular für einen Eintrag; ohne id ein neuer, der hinten angefügt wird. */
+  _openLoad(id) {
+    const old = id ? this._snap.priority.entries.find((e) => e.id === id) : null;
+    const v = { ...LOAD_DEFAULTS, ...Object.fromEntries(Object.entries(old || {}).filter(([, x]) => x !== null)) };
+    const dialog = this.$.loadDialog;
+    const states = this._hass?.states;
+    const f = {};
+    const input = (key, props = {}) => (f[key] = h("input", { value: v[key], ...props }));
+    const number = (key, min, max, step = 1) => input(key, { type: "number", inputmode: "decimal", min, max, step });
+    const pick = (key, type, none) => {
+      f[key] = h("select", {}, h("option", { value: "" }, none),
+        entityOptions(states, type, v[key]).map((o) => h("option", { value: o.id, selected: o.id === v[key] }, o.name)));
+      return f[key];
+    };
+    const field = (label, control, hint) => h("label", {}, label, control, hint ? h("small", {}, hint) : null);
+    f.kind = h("select", { onchange: () => show() },
+      h("option", { value: "switch", selected: v.kind === "switch" }, "Gerät schalten"),
+      h("option", { value: "notify", selected: v.kind === "notify" }, "Nur benachrichtigen"));
+    f.before_battery = h("input", { type: "checkbox", checked: v.before_battery });
+    const switchField = field("Schalter", pick("switch_entity", "switch", "Bitte wählen"),
+      "Nach dem Speichern schaltet Energy Hub diese Entität selbst ein und aus.");
+    const notifyHint = h("small", {}, "Reicht der Überschuss, kommt einmal am Tag eine Benachrichtigung.");
+    const hold = field("Mindestens an/aus (min)", number("hold_min", 0, 240));
+    const show = () => {
+      const sw = f.kind.value === "switch";
+      switchField.hidden = hold.hidden = !sw;
+      notifyHint.hidden = sw;
+    };
+    const status = h("p", { class: "dlg-status error", role: "alert" });
+    const send = async (type, data) => {
+      const error = await this._priorityCall(type, data);
+      status.textContent = error || "";
+      this.$.vError.hidden = true;
+      if (!error) dialog.close();
+    };
+    const save = () => {
+      const entry = { ...(old ? { id: old.id, active: old.active } : {}) };
+      for (const [key, el] of Object.entries(f)) {
+        entry[key] = el.type === "checkbox" ? el.checked : el.type === "number" ? (el.value === "" ? null : Number(el.value)) : el.value || null;
+      }
+      return send("priority_save", { entry });
+    };
+    let sure = false;
+    dialog.replaceChildren(
+      h("h2", { id: "load-title" }, old ? `${old.name} bearbeiten` : "Eintrag hinzufügen"),
+      h("div", { class: "form" },
+        field("Name", input("name", { type: "text", maxlength: 40, placeholder: "etwa Badheizung" })),
+        h("label", {}, "Was soll passieren?", f.kind, notifyHint),
+        switchField,
+        field("Leistung, höchstens (W)", number("power_w", 50, 25000), "So viel muss übrig sein. Unter 80 % davon geht das Gerät wieder aus."),
+        field("Leistungs-Sensor (freiwillig)", pick("power_entity", "power", "Keiner"), "Damit rechnet Energy Hub genauer. Ohne ihn zählt die Leistung von oben, solange das Gerät an ist."),
+        h("details", { open: Boolean(old && (v.limit_entity || v.before_battery)) }, h("summary", {}, "Bedingung und Zeiten"), h("div", {},
+          field("Nur einschalten, solange", pick("limit_entity", "limit", "Keine Bedingung"), "Etwa die Temperatur im Bad."),
+          field("… unter diesem Wert liegt", number("limit_below", null, null, "any")),
+          h("label", { class: "check" }, f.before_battery, h("span", {}, "Vor dem Akku", h("br", {}), h("small", {}, "Was der Akku lädt, zählt dann auch als übrig."))),
+          h("div", { class: "three" }, field("Ein nach (min)", number("on_min", 0, 120)), field("Aus nach (min)", number("off_min", 0, 120)), hold)))),
+      status,
+      h("div", { class: "dlg-actions" },
+        old ? h("button", { class: "plain", onclick: (e) => {
+          if (sure) return send("priority_delete", { entry_id: old.id });
+          sure = true;
+          e.currentTarget.textContent = "Wirklich löschen";
+          return null;
+        } }, "Löschen") : null,
+        h("button", { class: "plain", onclick: () => dialog.close() }, "Abbrechen"),
+        h("button", { class: "solid", onclick: save }, "Speichern")));
+    show();
+    dialog.showModal();
   }
 
   _buildPower(settingsHref, nav) {

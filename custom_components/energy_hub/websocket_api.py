@@ -109,6 +109,46 @@ async def ws_clear_log(
     connection.send_result(msg["id"])
 
 
+def _priority_command(name: str, schema: dict[Any, Any], action: Any, *, admin: bool = False) -> Any:
+    """Befehl für die Prioritätenliste; ungültige Eingaben kommen mit deutschem Text zurück."""
+
+    @websocket_api.websocket_command({vol.Required("type"): f"{c.DOMAIN}/{name}", **schema})
+    @websocket_api.async_response
+    async def _command(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+        controller = _controller(hass, connection, msg)
+        if controller is None:
+            return
+        try:
+            result = await action(controller.priority, msg)
+        except ValueError as err:
+            connection.send_error(msg["id"], "invalid", str(err))
+            return
+        connection.send_result(msg["id"], result)
+
+    return websocket_api.require_admin(_command) if admin else _command
+
+
+# Einträge legen fest, was geschaltet wird; das dürfen nur Administratoren ändern
+ws_priority_save = _priority_command(
+    "priority_save", {vol.Required("entry"): dict}, lambda p, msg: p.async_save(msg["entry"]), admin=True
+)
+ws_priority_delete = _priority_command(
+    "priority_delete", {vol.Required("entry_id"): str}, lambda p, msg: p.async_delete(msg["entry_id"]), admin=True
+)
+ws_priority_move = _priority_command(
+    "priority_move", {vol.Required("entry_id"): str, vol.Required("step"): vol.In((-1, 1))},
+    lambda p, msg: p.async_move(msg["entry_id"], msg["step"]), admin=True,
+)
+ws_priority_active = _priority_command(
+    "priority_active", {vol.Required("entry_id"): str, vol.Required("active"): bool},
+    lambda p, msg: p.async_set_active(msg["entry_id"], msg["active"]),
+)
+ws_wallbox = _priority_command(
+    "wallbox", {vol.Optional("before_battery"): bool, vol.Optional("offset_w"): vol.Coerce(float)},
+    lambda p, msg: p.async_set_wallbox(before_battery=msg.get("before_battery"), offset_w=msg.get("offset_w")),
+)
+
+
 @callback
 def async_register_websocket(hass: HomeAssistant) -> None:
     for command in (
@@ -117,5 +157,10 @@ def async_register_websocket(hass: HomeAssistant) -> None:
         ws_set_override,
         ws_clear_override,
         ws_clear_log,
+        ws_priority_save,
+        ws_priority_delete,
+        ws_priority_move,
+        ws_priority_active,
+        ws_wallbox,
     ):
         websocket_api.async_register_command(hass, command)

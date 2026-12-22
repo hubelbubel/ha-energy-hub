@@ -1344,6 +1344,7 @@ def test_ueberschuss_aus_dem_netzanschluss_ohne_wallbox_und_geraete():
 def test_ueberschuss_mit_wallbox_und_umgekehrtem_vorzeichen():
     async def run():
         hass, ctrl = make_grid(**{
+            # Aus 1.1 übernommen: Das Auto hatte Vorrang, die Wallbox steht also über der Wärmepumpe
             c.CONF_SURPLUS_WITHOUT_WALLBOX: False, c.CONF_SURPLUS_IGNORE: [],
             c.CONF_GRID_SIGN: c.GRID_EXPORT_POSITIVE,
         })

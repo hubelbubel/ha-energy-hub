@@ -40,7 +40,7 @@ DE = {
         },
         "power": {
             "title": "Strom",
-            "description": "Für den Bereich Strom und die Übersicht. Hier wird nur angezeigt und ausgewertet, nichts geregelt: Batterie und Wallbox steuern sich weiter selbst. Gebraucht werden Leistungs-Sensoren in W oder kW. Die Energie je Tag wird daraus berechnet, oder aus Zählern in kWh, wenn du sie hinterlegst.",
+            "description": "Für den Bereich Strom und die Übersicht. Netzanschluss, Batterie und Wallbox braucht auch die Prioritätenliste im Bereich Vorrang. Gebraucht werden Leistungs-Sensoren in W oder kW. Die Energie je Tag wird daraus berechnet, oder aus Zählern in kWh, wenn du sie hinterlegst.",
             "data": {
                 "ent_grid_power": "Leistung am Netzanschluss",
                 "grid_sign": "Vorzeichen am Netzanschluss",
@@ -50,6 +50,7 @@ DE = {
                 "ent_battery_soc": "Ladestand der Batterie",
                 "ent_house_power": "Verbrauch des Hauses",
                 "ent_wallbox_power": "Leistung der Wallbox",
+                "goe_topic": "Seriennummer des go-e-Chargers",
                 "ent_grid_import_energy": "Zähler Netzbezug",
                 "ent_grid_export_energy": "Zähler Einspeisung",
                 "ent_pv_energy": "Zähler PV-Erzeugung",
@@ -61,6 +62,7 @@ DE = {
                 "ent_grid_power": "Ein Sensor mit Vorzeichen: Bezug und Einspeisung.",
                 "ent_grid_import_energy": "Zählerstände in kWh, wie im Energie-Dashboard (Zustandsklasse total_increasing oder total). Hinterlegt, kommen Tages- und Stundenwerte aus ihnen statt aus der Leistung. Das ist genauer, weil kurze Wechsel zwischen Bezug und Einspeisung nicht gegeneinander aufgerechnet werden. Ohne Zähler hier nimmt das Panel die aus dem Schritt „Zähler des Wechselrichters“.",
                 "ent_battery_soc": "Aus Ladestand und Leistung der Batterie lernt Energy Hub ihre Kapazität. Damit erkennt die Regelung, ob die Batterie heute ohnehin voll wird.",
+                "goe_topic": "Nur für einen go-e-Charger, den Energy Hub nach Überschuss führen soll: sechs Ziffern oder das MQTT-Thema, etwa go-eCharger/123456. Leer = aus dem Namen der Wallbox-Entität (sensor.go_echarger_123456_…). Gesendet wird erst, wenn im Panel unter Vorrang die Wallbox eingeschaltet ist.",
                 "ent_house_power": "Leer lassen, dann wird der Verbrauch aus PV, Netz und Batterie berechnet.",
                 "consumers": "Leistungs-Sensoren einzelner Geräte, zum Beispiel Badheizung, Waschmaschine, Trockner, Spülmaschine. Die Wärmepumpe kommt aus dem Schritt „Wärmepumpe“.",
             },
@@ -70,7 +72,6 @@ DE = {
             "description": "Nach diesen Werten richtet sich die Regelung. Am einfachsten rechnet Energy Hub den Überschuss selbst aus dem Netzanschluss (Schritt Strom); eigene Template-Sensoren braucht es dann nicht. Ohne Überschuss bleibt die Heizung im Normalbetrieb.",
             "data": {
                 "surplus_source": "Woher der PV-Überschuss kommt",
-                "surplus_without_wallbox": "Wallbox herausrechnen",
                 "surplus_ignore": "Weitere Geräte herausrechnen",
                 "ent_pv_surplus": "Eigener Sensor für den PV-Überschuss",
                 "surplus_sign": "Vorzeichen des eigenen Sensors",
@@ -78,8 +79,7 @@ DE = {
                 "ent_forecast_tomorrow": "PV-Prognose für morgen",
             },
             "data_description": {
-                "surplus_without_wallbox": "Nur beim Rechnen aus dem Netzanschluss. Ein: Lädt das Auto, zählt sein Strom weiter als Überschuss, die Wärmepumpe hat Vorrang. Aus: Das Auto hat Vorrang. Gebraucht wird die Leistung der Wallbox aus dem Schritt Strom.",
-                "surplus_ignore": "Nur beim Rechnen aus dem Netzanschluss. Leistungs-Sensoren von Geräten, die der Wärmepumpe den Überschuss nicht wegnehmen sollen, etwa eine Badheizung, die selbst nach Überschuss schaltet. Wärmepumpe und Akku gehören nicht hierher, sie rechnet Energy Hub schon selbst heraus.",
+                "surplus_ignore": "Nur beim Rechnen aus dem Netzanschluss. Leistungs-Sensoren von Geräten, die der Wärmepumpe den Überschuss nicht wegnehmen sollen, etwa eine Badheizung, die selbst nach Überschuss schaltet. Wärmepumpe, Akku und alles aus der Prioritätenliste (Bereich Vorrang) gehören nicht hierher, das rechnet Energy Hub schon selbst.",
                 "ent_pv_surplus": "Nur bei „Eigener Sensor“. Leistung in W oder kW, die gerade übrig ist, zum Beispiel die Einspeisung am Netzanschluss. Am besten der ungeglättete Wert; Energy Hub mittelt selbst (Schritt Regeln).",
                 "ent_forecast_today": "Energie in kWh oder Wh, zum Beispiel aus Solcast oder Forecast.Solar. Wird für das Absenken gebraucht.",
                 "ent_forecast_tomorrow": "Zählt beim Absenken vor Mitternacht, wenn das Absenkfenster über Mitternacht geht (etwa 21:00–10:00).",
@@ -273,12 +273,18 @@ DE = {
     "entity": {
         "binary_sensor": {"problem": {"name": "Problem"}},
         "sensor": {
+            "wallbox_grid": {"name": "Netzwert für go-e"},
             "mode": {
                 "name": "Regelzustand",
                 "state": {"normal": "Normalbetrieb", "boost": "Angehoben", "strong": "Stark angehoben", "setback": "Abgesenkt"},
             }
         },
-        "switch": {"automation": {"name": "Automatik"}},
+        "number": {"wallbox_offset": {"name": "Anpassung Ladeleistung"}},
+        "switch": {
+            "automation": {"name": "Automatik"},
+            "wallbox": {"name": "Wallbox nach Überschuss"},
+            "wallbox_before_battery": {"name": "Wallbox dem Akku vorziehen"},
+        },
     },
     "services": {
         "set_override": {
@@ -327,7 +333,7 @@ EN = {
         },
         "power": {
             "title": "Electricity",
-            "description": "For the electricity section and the overview. Display and analysis only, nothing is controlled: battery and wallbox keep managing themselves. Power sensors in W or kW are needed. Daily energy is calculated from them, or from kWh counters if you add them.",
+            "description": "For the electricity section and the overview. Grid connection, battery and wallbox are also used by the priority list. Power sensors in W or kW are needed. Daily energy is calculated from them, or from kWh counters if you add them.",
             "data": {
                 "ent_grid_power": "Power at the grid connection",
                 "grid_sign": "Sign at the grid connection",
@@ -337,6 +343,7 @@ EN = {
                 "ent_battery_soc": "Battery state of charge",
                 "ent_house_power": "House consumption",
                 "ent_wallbox_power": "Power of the wallbox",
+                "goe_topic": "Serial number of the go-e charger",
                 "ent_grid_import_energy": "Grid import counter",
                 "ent_grid_export_energy": "Grid export counter",
                 "ent_pv_energy": "PV generation counter",
@@ -348,6 +355,7 @@ EN = {
                 "ent_grid_import_energy": "Meter readings in kWh as in the energy dashboard (state class total_increasing or total). When set, daily and hourly values come from them instead of power. This is more accurate because short switches between import and export do not cancel out. Without counters here the panel uses those from the inverter step.",
                 "ent_grid_power": "One signed sensor: import and export.",
                 "ent_battery_soc": "From state of charge and battery power Energy Hub learns the battery capacity. The control uses it to see whether the battery will be full today anyway.",
+                "goe_topic": "Only for a go-e charger that Energy Hub should guide by surplus: six digits or the MQTT topic, for example go-eCharger/123456. Empty = taken from the name of the wallbox entity (sensor.go_echarger_123456_…). Nothing is sent until the wallbox is switched on in the panel under Vorrang.",
                 "ent_house_power": "Leave empty to calculate consumption from PV, grid and battery.",
                 "consumers": "Power sensors of single appliances, for example bathroom heater, washing machine, dryer, dishwasher. The heat pump comes from the step \"Heat pump\".",
             },
@@ -357,7 +365,6 @@ EN = {
             "description": "The control follows these values. The easiest way is to let Energy Hub calculate the surplus from the grid connection (step Electricity); no template sensors are needed then. Without a surplus the heating stays in normal operation.",
             "data": {
                 "surplus_source": "Where the PV surplus comes from",
-                "surplus_without_wallbox": "Leave out the wallbox",
                 "surplus_ignore": "Leave out further appliances",
                 "ent_pv_surplus": "Own sensor for the PV surplus",
                 "surplus_sign": "Sign of the own sensor",
@@ -365,8 +372,7 @@ EN = {
                 "ent_forecast_tomorrow": "PV forecast for tomorrow",
             },
             "data_description": {
-                "surplus_without_wallbox": "Only when calculating from the grid connection. On: while the car charges, its power still counts as surplus, the heat pump has priority. Off: the car has priority. Needs the power of the wallbox from the step Electricity.",
-                "surplus_ignore": "Only when calculating from the grid connection. Power sensors of appliances that should not take the surplus away from the heat pump, for example a bathroom heater that follows the surplus itself. Heat pump and battery do not belong here, Energy Hub already accounts for them.",
+                "surplus_ignore": "Only when calculating from the grid connection. Power sensors of appliances that should not take the surplus away from the heat pump, for example a bathroom heater that follows the surplus itself. Heat pump, battery and everything in the priority list do not belong here, Energy Hub already accounts for them.",
                 "ent_pv_surplus": "Only with \"Own sensor\". Power in W or kW that is currently left over, for example the grid export. Preferably the raw value; Energy Hub averages by itself (step Rules).",
                 "ent_forecast_today": "Energy in kWh or Wh, for example from Solcast or Forecast.Solar. Needed for lowering.",
                 "ent_forecast_tomorrow": "Counts for lowering before midnight when the lowering window spans midnight (for example 21:00–10:00).",
@@ -560,12 +566,18 @@ EN = {
     "entity": {
         "binary_sensor": {"problem": {"name": "Problem"}},
         "sensor": {
+            "wallbox_grid": {"name": "Grid value for go-e"},
             "mode": {
                 "name": "Control state",
                 "state": {"normal": "Normal operation", "boost": "Raised", "strong": "Raised strongly", "setback": "Lowered"},
             }
         },
-        "switch": {"automation": {"name": "Automatic control"}},
+        "number": {"wallbox_offset": {"name": "Charging power adjustment"}},
+        "switch": {
+            "automation": {"name": "Automatic control"},
+            "wallbox": {"name": "Wallbox follows surplus"},
+            "wallbox_before_battery": {"name": "Prefer wallbox over battery"},
+        },
     },
     "services": {
         "set_override": {

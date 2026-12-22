@@ -34,6 +34,12 @@ def _regler(hass: HomeAssistant, ctrl: Controller) -> dict[str, Any]:
         "messwerte": ctrl._inputs,
         "entscheidung": ctrl._decision,
         "zeiten": ctrl._timers,
+        "prioritaeten": {
+            "zustaende": ctrl.priority._states,
+            "fehler": ctrl.priority._errors,
+            "naechster_versuch": ctrl.priority._retry_at,
+            "zuletzt_eingeschaltet": ctrl.priority._switched_at,
+        },
         "verdichter_laeufe": ctrl._runs,
         "nachladen": ctrl._reload_check,
         "nachladen_fehler": ctrl._reload_error,

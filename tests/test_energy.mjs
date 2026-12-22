@@ -385,15 +385,16 @@ test("tabFromQuery: Bereich aus der Adresse, der frühere Bereich PV gilt nicht 
   assert.equal(m.tabFromQuery("?tab=power"), "power");
   assert.equal(m.tabFromQuery("?tab=Strom"), "power");
   assert.equal(m.tabFromQuery("?tab=waerme"), "heat");
+  assert.equal(m.tabFromQuery("?tab=vorrang"), "priority");
   assert.equal(m.tabFromQuery("?tab=pv"), null);
   assert.equal(m.tabFromQuery(""), null);
 });
 
-test("Reiterleiste: drei Bereiche, jeder mit eigenem Symbol", () => {
-  assert.deepEqual(m.TABS.map(([key]) => key), ["overview", "power", "heat"]);
+test("Reiterleiste: vier Bereiche, jeder mit eigenem Symbol", () => {
+  assert.deepEqual(m.TABS.map(([key]) => key), ["overview", "power", "priority", "heat"]);
   const icons = m.TABS.map(([key]) => m.navIcon(key));
   assert.ok(icons.every((svg) => svg.startsWith("<svg")));
-  assert.equal(new Set(icons).size, 3);
+  assert.equal(new Set(icons).size, 4);
 });
 
 test("historyGrid: ohne Wert des Sensors bleibt eine Lücke statt der alten Zahl", () => {
@@ -487,4 +488,48 @@ test("mergeSurplusRows setzt den Verlauf aus Netz und Wallbox zusammen", () => {
   ]);
   assert.deepEqual(rows, [[10, "1000"], [20, "4000"], [30, "unavailable"], [40, "2800"], [50, "-200"]]);
   assert.deepEqual(m.mergeSurplusRows([]), []);
+});
+
+const prio = (over = {}) => ({
+  entries: [
+    { id: "heat_pump", kind: "heat_pump", name: "Wärmepumpe", active: true, on: true, text: "Läuft." },
+    { id: "wallbox", kind: "wallbox", name: "Wallbox", active: true, before_battery: true, shown: true, draw_w: 4000, on: true },
+    { id: "a", kind: "switch", name: "Bad", active: false, power_w: 1000, text: null },
+  ],
+  wallbox: { topic: "go-eCharger/123456/ids/set", offset_w: 0, sent: { pGrid: -1200 }, error: null, ...over },
+});
+
+test("priorityRows: Platz, Text und mögliche Bewegungen", () => {
+  const rows = m.priorityRows(prio());
+  assert.deepEqual(rows.map((r) => [r.rank, r.up, r.down, r.editable]), [[1, false, true, false], [2, true, true, false], [3, true, false, true]]);
+  assert.equal(rows[1].text, "Der go-e rechnet mit 1.200 W Überschuss. Er lädt mit 4.000 W.");
+  assert.equal(rows[1].sub, "regelt sich selbst, vor dem Akku");
+  assert.equal(rows[2].sub, "bis 1.000 W, wird geschaltet");
+  const hidden = prio();
+  hidden.entries[1].shown = false;
+  assert.deepEqual(m.priorityRows(hidden).map((r) => r.rank), [1, 2]);
+});
+
+test("wallboxText und offsetText: ohne go-e, aus, Fehler, Vorzeichen", () => {
+  const entry = { active: true, draw_w: 0 };
+  assert.match(m.wallboxText(entry, prio({ topic: null }).wallbox), /^Kein go-e/);
+  assert.match(m.wallboxText({ active: false }, prio().wallbox), /^Abgeschaltet/);
+  assert.equal(m.wallboxText(entry, prio({ error: "Kein Netzwert." }).wallbox), "Kein Netzwert.");
+  assert.equal(m.wallboxText(entry, prio({ sent: { pGrid: 300 } }).wallbox), "Der go-e rechnet mit 300 W Bezug.");
+  assert.match(m.offsetText(500), /500 W mehr/);
+  assert.match(m.offsetText(-500), /^500 W vom Überschuss bleiben/);
+});
+
+test("entityOptions: passende Entitäten nach Namen, die gewählte bleibt", () => {
+  const states = {
+    "switch.b": { attributes: { friendly_name: "Bad" } }, "input_boolean.a": { attributes: { friendly_name: "Ägypten" } },
+    "sensor.w": { attributes: { unit_of_measurement: "W" } }, "sensor.t": { attributes: { unit_of_measurement: "°C" } },
+  };
+  assert.deepEqual(m.entityOptions(states, "switch", "switch.weg").map((o) => o.id), ["input_boolean.a", "switch.b", "switch.weg"]);
+  assert.deepEqual(m.entityOptions(states, "power").map((o) => o.id), ["sensor.w"]);
+  assert.deepEqual(m.entityOptions(states, "limit").map((o) => o.id), ["sensor.t"]);
+});
+
+test("entryTitle: Einträge der Prioritätenliste tragen ihren eigenen Titel", () => {
+  assert.equal(m.entryTitle({ kind: "load_on", title: "Bad eingeschaltet" }), "Bad eingeschaltet");
 });

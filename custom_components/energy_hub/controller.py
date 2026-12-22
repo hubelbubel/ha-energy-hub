@@ -80,6 +80,9 @@ from .logic import (
     window_mean,
 )
 
+from .priority import SEND_SECONDS
+from .priority_control import PriorityControl
+
 _LOGGER = logging.getLogger(__name__)
 
 _POWER_FACTORS = {"w": 1.0, "kw": 1000.0, "mw": 1_000_000.0}
@@ -173,7 +176,6 @@ SETTING_KEYS = (
     c.CONF_SHIFT_STRONG_K,
     c.CONF_SHIFT_SETBACK_K,
     c.CONF_SURPLUS_SOURCE,
-    c.CONF_SURPLUS_WITHOUT_WALLBOX,
     c.CONF_SURPLUS_SIGN,
     c.CONF_STORAGE_READY_DELTA_K,
     c.CONF_STORAGE_READY_C,
@@ -248,6 +250,7 @@ class Controller:
         self._cold_since: datetime | None = None
         self._outbox: list[Message] = []
         self._started_at: datetime | None = None
+        self.priority = PriorityControl(self)
         self.log_rev = 0
 
     # ------------------------------------------------------------------ Zugriff
@@ -352,6 +355,7 @@ class Controller:
         }
         if self._data["mode"] not in c.MODES:
             self._data["mode"] = MODE_NORMAL
+        self.priority.load()
         self._infer_applied(stored)
         self._started_at = dt_util.now()
         if not self._data["automation"] and not self._data.get("automation_since"):
@@ -366,6 +370,9 @@ class Controller:
                 async_track_time_interval(
                     self.hass, self._async_tick, timedelta(seconds=c.EVALUATE_SECONDS)
                 )
+            )
+            self._unsubs.append(
+                async_track_time_interval(self.hass, self.priority.async_send, timedelta(seconds=SEND_SECONDS))
             )
 
         self._unsubs.append(async_at_started(self.hass, _begin))
@@ -388,6 +395,8 @@ class Controller:
         if not stored:
             return
         self._data = {"applied": None, "mode": MODE_NORMAL, "log": [], "shift_base": None, **stored}
+        self.priority.load()
+        await self.priority.async_release()
         self._infer_applied(stored)
         if self._data["applied"]:
             result, detail = await self._write_normal(self._data["applied"])
@@ -453,8 +462,8 @@ class Controller:
     def surplus_parts(self) -> list[tuple[str, int]]:
         """Woraus der PV-Überschuss besteht: (Entität, Vorzeichen), das Wichtigste zuerst; leer = keiner.
 
-        Aus dem Netzanschluss gerechnet kommt der Verbrauch der Wallbox und der gewählten Geräte
-        wieder dazu: Sie sollen der Wärmepumpe den Überschuss nicht wegnehmen. Die Wärmepumpe und
+        Aus dem Netzanschluss gerechnet kommt der Verbrauch der Einträge, die in der Prioritätenliste
+        unter der Wärmepumpe stehen, und der gewählten Geräte wieder dazu: Sie weichen ihr. Die Wärmepumpe und
         der Akku haben eigene Regeln und zählen hier nie, sonst wären sie doppelt drin.
         """
         o = self.options
@@ -465,7 +474,7 @@ class Controller:
         grid = o.get(c.CONF_ENT_GRID)
         if not grid:
             return []
-        added = [o.get(c.CONF_ENT_WALLBOX)] if o[c.CONF_SURPLUS_WITHOUT_WALLBOX] else []
+        added = self.priority.heat_pump_sensors()
         added += o.get(c.CONF_SURPLUS_IGNORE) or []
         never = {None, "", grid, o.get(c.CONF_ENT_POWER_EL), o.get(c.CONF_ENT_BATTERY)}
         return [(grid, 1 if o[c.CONF_GRID_SIGN] == c.GRID_EXPORT_POSITIVE else -1)] + [
@@ -480,7 +489,10 @@ class Controller:
         values = [self._state_w(entity_id) for entity_id, _sign in parts]
         if values[0] is None:
             return None
-        return sum(sign * (value or 0.0) for (_id, sign), value in zip(parts, values, strict=True))
+        total = sum(sign * (value or 0.0) for (_id, sign), value in zip(parts, values, strict=True))
+        if self.options[c.CONF_SURPLUS_SOURCE] == c.SURPLUS_FROM_GRID:
+            total += self.priority.heat_pump_estimate_w()
+        return total
 
     def _power_w(self, key: str) -> float | None:
         value, unit = self._number(key)
@@ -793,6 +805,7 @@ class Controller:
         try:
             await self._decide_and_apply(inputs, settings)
             await self._reload_step(inputs, settings)
+            await self.priority.async_step(inputs.now)
         finally:
             self._problems = self._find_problems()
             self._check_alerts(inputs)
@@ -1090,6 +1103,7 @@ class Controller:
         if gone:
             out.append(f"In den Einstellungen stehen Entitäten, die es nicht gibt: {', '.join(gone)}. "
                        "Vermutlich wurden sie umbenannt; bitte in den Einstellungen neu wählen.")
+        out += self.priority.problems()
         service = self.notify_service
         if service and not self.hass.services.has_service("notify", service):
             out.append(f"Der Benachrichtigungsdienst (notify.{service}) ist nicht vorhanden.")
@@ -1441,6 +1455,7 @@ class Controller:
                 "storage": self._aux.get("storage"),
                 "fireplace": self._aux.get("fireplace"),
             },
+            "priority": self.priority.snapshot(),
             "log_rev": self.log_rev,
         }
         if with_log:

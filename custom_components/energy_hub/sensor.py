@@ -1,10 +1,11 @@
-"""Sensor: aktueller Regelzustand mit Begründung."""
+"""Sensoren: aktueller Regelzustand mit Begründung und der Netzwert für den go-e."""
 from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory, UnitOfPower
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -27,7 +28,7 @@ def device_info(entry: ConfigEntry) -> DeviceInfo:
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    async_add_entities([ModeSensor(entry.runtime_data, entry)])
+    async_add_entities([ModeSensor(entry.runtime_data, entry), WallboxGridSensor(entry.runtime_data, entry)])
 
 
 class ModeSensor(SensorEntity):
@@ -67,3 +68,36 @@ class ModeSensor(SensorEntity):
             "override_until": override.until.isoformat() if override and override.until else None,
             "dry_run": ctrl.dry_run,
         }
+
+
+class WallboxGridSensor(SensorEntity):
+    """Netzwert (pGrid), der zuletzt an den go-e ging, alle 30 s nachgeführt; plus ist Bezug."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "wallbox_grid"
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, controller: Controller, entry: ConfigEntry) -> None:
+        self._controller = controller
+        self._attr_unique_id = f"{entry.entry_id}_wallbox_grid"
+        self._attr_device_info = device_info(entry)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self._controller.async_add_listener(self._handle_update))
+
+    @callback
+    def _handle_update(self) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> float | None:
+        sent = self._controller.priority.sent
+        return sent["pGrid"] if sent else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"sent": self._controller.priority.sent, "problem": self._controller.priority.send_error}

@@ -22,9 +22,9 @@ Entstanden für ein Haus mit Dimplex-Wärmepumpe (Modbus RTU), wasserführendem 
 
 Die Bilder zeigen erfundene Beispieldaten aus `dev/preview.html`. Weitere: [Strom](docs/strom.png), [Wärme hell](docs/panel-hell.png), [Wärme dunkel](docs/panel-dunkel.png).
 
-## Die drei Bereiche
+## Die vier Bereiche
 
-Unten schwebt die Reiterleiste mit Übersicht, Strom und Wärme; direkt öffnen etwa mit `/energy-hub?tab=heat`. Das Panel ist dunkel im Design „Anthrazit & Gold“, hell nur, wenn Home Assistant hell eingestellt ist. Paneele, Wechselrichter und Auswertung der PV-Anlage zeigt seit 1.0 die Integration [Solar](https://github.com/hubelbubel/ha-solar); im Bereich Strom führt „Solar öffnen“ dorthin.
+Unten schwebt die Reiterleiste mit Übersicht, Strom, Vorrang und Wärme; direkt öffnen etwa mit `/energy-hub?tab=heat`. Das Panel ist dunkel im Design „Anthrazit & Gold“, hell nur, wenn Home Assistant hell eingestellt ist. Paneele, Wechselrichter und Auswertung der PV-Anlage zeigt seit 1.0 die Integration [Solar](https://github.com/hubelbubel/ha-solar); im Bereich Strom führt „Solar öffnen“ dorthin.
 
 **Übersicht**
 
@@ -33,7 +33,7 @@ Unten schwebt die Reiterleiste mit Übersicht, Strom und Wärme; direkt öffnen 
 - „Heute, Stunde für Stunde“: Verbrauch je Stunde nach Herkunft, dazu die Erzeugung vom Dach als Linie
 - Auswertung der letzten sieben Tage in drei Spalten: fällt auf, läuft gut, zur Einordnung
 
-**Strom** – nur Anzeige, hier wird nichts geregelt. Batterie und Wallbox steuern sich weiter selbst.
+**Strom** – nur Anzeige, hier wird nichts geregelt.
 
 - Bilanz jetzt und Kennwerte von heute: Verbrauch, Erzeugung, Eigenverbrauch, Autarkie, Netzbezug, Einspeisung, Batterie, Wärmepumpe, Wallbox
 - Verlauf über 24 Stunden, 48 Stunden oder 7 Tage: Erzeugung und Verbrauch, Netz, Batterie, Ladestand, Verbraucher
@@ -47,6 +47,8 @@ Die Tageswerte (Netzbezug, Einspeisung, Erzeugung, Batterie, „woher und wohin�
 | Batterie geladen, entladen | Zähler aus dem Schritt Strom | Leistung der Batterie |
 
 Unter dem Wert steht „laut Zähler“. Hat ein Leistungs-Sensor einen aktuellen Wert, aber keinen Verlauf (etwa weil er vom Recorder ausgeschlossen ist), weist der Bereich Strom darauf hin; ohne Zähler bleiben die Tageswerte dann leer. Verläufe im 5-Minuten-Raster und die Auswertung der Woche rechnen weiter mit der Leistung.
+
+**Vorrang** – die Prioritätenliste: wer den PV-Überschuss zuerst bekommt, dazu die Wallbox (siehe „Prioritätenliste“ und „Wallbox (go-e)“).
 
 **Wärme** – Lage der Heizung mit Anlagenschema, Verlauf, Logbuch, Regeln, Handbetrieb und Export. Alles Weitere dazu steht unten.
 
@@ -75,6 +77,7 @@ Im Schritt „Strom“ wählst du Leistungs-Sensoren (W oder kW). Energie in kWh
 | Ladestand der Batterie | in Prozent; daraus und aus der Leistung lernt die Regelung die Kapazität |
 | Verbrauch des Hauses | freiwillig; ohne ihn gilt Verbrauch = PV + Bezug − Einspeisung + Entladen − Laden |
 | Leistung der Wallbox | zum Beispiel aus der go-e-Integration |
+| Seriennummer des go-e-Chargers | nur, wenn Energy Hub ihn führen soll; leer = aus dem Namen der Wallbox-Entität |
 | Weitere Verbraucher | beliebig viele Leistungs-Sensoren, etwa Badheizung, Waschmaschine, Trockner, Spülmaschine |
 
 Die Wärmepumpe kommt aus dem Schritt „Wärmepumpe“ (elektrische Leistung).
@@ -116,7 +119,7 @@ Die Aussagen zur Wärme erscheinen nur, wenn mindestens ein Sensor der Wärmepum
 
 ## Stand
 
-Version 1.1.0. Die Regellogik und die Abläufe im Regler sind durch 106 automatische Tests abgedeckt, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, die Exporte durch 16 und die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage, Logbuch, Anlagenschema, Reiter, Ablesung und Überschuss durch 38 weitere. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers und die Benachrichtigungen sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chromium geprüft, einschließlich Erstellen und Herunterladen beider Exporte, der Reiterleiste mit `?tab=` und dem gezeigten Tag bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App ist das neue Design nicht geprüft. Die Karte fürs Dashboard ist nur in der Vorschau mit Beispieldaten geprüft, einschließlich Klick und Tastatur auf die Werte; ob sie im Karten-Dialog von Home Assistant erscheint und der Dialog mit dem Verlauf aufgeht, ist nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
+Version 1.2.0. Die Regellogik und die Abläufe im Regler sind durch 106 automatische Tests abgedeckt, die Prioritätenliste und die Wallbox durch 140, darunter der Vergleich mit der früheren go-e-Automation, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, die Exporte durch 16 und die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage, Logbuch, Anlagenschema, Reiter, Ablesung, Überschuss und Vorrang durch 42 weitere. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers, die Benachrichtigungen, die Prioritätenliste und das Senden an den go-e sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chromium geprüft, einschließlich Erstellen und Herunterladen beider Exporte, der Reiterleiste mit `?tab=` und dem gezeigten Tag bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App ist das neue Design nicht geprüft. Die Karte fürs Dashboard ist nur in der Vorschau mit Beispieldaten geprüft, einschließlich Klick und Tastatur auf die Werte; ob sie im Karten-Dialog von Home Assistant erscheint und der Dialog mit dem Verlauf aufgeht, ist nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
 
 ## Strom der Wärmepumpe: gemessen oder gerechnet
 
@@ -206,9 +209,9 @@ Wechsel aus den Regeln 4 bis 6 warten eine Mindesthaltezeit ab (20 min), damit d
 | Einstellung | Wirkung |
 |---|---|
 | Aus dem Netzanschluss rechnen | Überschuss = Einspeisung − Bezug, aus der Leistung am Netzanschluss mit ihrem Vorzeichen (Schritt Strom) |
-| Wallbox herausrechnen (Standard an) | die Leistung der Wallbox (Schritt Strom) kommt dazu: Die Wärmepumpe hat Vorrang vor dem Auto. Aus: Das Auto hat Vorrang |
+| Reihenfolge im Bereich Vorrang | was unter der Wärmepumpe steht, kommt mit seiner Leistung dazu, ab Werk die Wallbox: Die Wärmepumpe hat Vorrang. Was über ihr steht, nimmt ihr den Überschuss weg |
 | Weitere Geräte herausrechnen | ihre Leistung kommt ebenso dazu, etwa eine Badheizung, die selbst nach Überschuss schaltet |
-| Eigener Sensor | wie bis 1.0; Wallbox und weitere Geräte rechnet Energy Hub dann nicht heraus |
+| Eigener Sensor | wie bis 1.0; Wallbox, Einträge der Prioritätenliste und weitere Geräte rechnet Energy Hub dann nicht heraus |
 
 Beispiel: 1.000 W Einspeisung, die Wallbox lädt mit 3.000 W, die Badheizung zieht 500 W: Der Überschuss ist 4.500 W. Fehlt der Wert der Wallbox oder eines Geräts, zählt es als 0 W; fehlt der Netzanschluss, gibt es keinen Überschuss. Wärmepumpe und Akku zählen hier nie, auch wenn sie ausgewählt sind; sie haben eigene Regeln (siehe unten).
 
@@ -276,6 +279,59 @@ Geht eine Vorgabe an der Wärmepumpe verloren (bei Dimplex etwa nach einem Spann
 Wechselst du den Eingriff, etwa zurück auf Probebetrieb, oder entfernst du die Integration, während angehoben oder abgesenkt ist, stellt Energy Hub die Wärmepumpe vorher auf Normalbetrieb bzw. den Grundwert zurück.
 
 Im Normalbetrieb stellt die Smart-Grid-Variante standardmäßig „Normalbetrieb (gelb)“ ein. Wer stattdessen die Hardware-Eingänge der Wärmepumpe gelten lassen will, trägt als Option für Normalbetrieb „Hardware-Eingang“ ein.
+
+## Prioritätenliste
+
+Im Bereich Vorrang steht, wer den PV-Überschuss zuerst bekommt. Wärmepumpe und Wallbox sind immer dabei und lassen sich verschieben; weitere Einträge legst du an, sie kommen hinten dazu. Anlegen, ändern, verschieben und löschen dürfen nur Administratoren.
+
+**Eine Regel für alle:** Wer weiter unten steht, muss weichen. Was ein Eintrag weiter unten gerade verbraucht, zählt für die oberen als übrig. Geräte, die nur gemeldet werden, weichen nicht: Eine laufende Waschmaschine ist normaler Verbrauch.
+
+Übrig für einen Eintrag = Einspeisung − Bezug + eigener Verbrauch + Verbrauch der Einträge darunter − Entladen des Akkus. Was der Akku lädt, zählt nur mit „Vor dem Akku“ dazu.
+
+Beispiel mit der Reihenfolge Wärmepumpe, Badheizung, Wallbox: 100 W Einspeisung, Badheizung 900 W, Wallbox 3.000 W. Für die Badheizung sind 4.000 W übrig.
+
+| Art | Was passiert |
+|---|---|
+| Gerät schalten | Energy Hub schaltet die Entität (`switch`, `input_boolean`, `light`, `fan`) ein und aus |
+| Nur benachrichtigen | eine Meldung am Tag, sobald genug übrig ist, auch beim Umfang „Nur Auffälligkeiten“; braucht den Schritt Benachrichtigung. Läuft das Gerät laut Leistungs-Sensor schon (ab 10 % seiner Leistung), kommt keine |
+| Wärmepumpe | die Regeln unter „Wie geregelt wird“ gelten weiter, auch der Probebetrieb; ihr Schalter in der Liste ist die Automatik |
+| Wallbox | regelt sich selbst, siehe unten |
+
+| Einstellung je Eintrag | Standard | Wirkung |
+|---|---|---|
+| Leistung | 1.000 W | eingeschaltet wird, wenn so viel übrig ist; aus geht es unter 80 % davon |
+| Ein nach, Aus nach | je 5 min | so lange muss es ohne Unterbrechung reichen oder fehlen; fehlt der Wert vom Netzanschluss, zählt das als „fehlt“ |
+| Mindestens an/aus | 10 min | gegen häufiges Schalten |
+| Leistungs-Sensor | keiner | ohne ihn zählt die eingestellte Leistung, solange das Gerät an ist |
+| Bedingung | keine | etwa Bad unter 27 °C; ist sie nicht mehr erfüllt oder ohne Messwert, geht das Gerät sofort aus |
+| Vor dem Akku | aus | an: Die Ladeleistung des Akkus zählt als übrig |
+
+- Nach jedem Einschalten warten die anderen 2 min, bis der neue Verbraucher im Messwert steckt.
+- **Von Hand eingeschaltet:** Energy Hub greift nicht ein und schaltet auch nicht aus.
+- **Von Hand ausgeschaltet:** Pause bis Mitternacht, oder bis du den Eintrag aus- und wieder einschaltest.
+- **Eintrag abgeschaltet, gelöscht oder Integration entfernt:** Was Energy Hub eingeschaltet hat, geht aus. Der Platz eines abgeschalteten Eintrags zählt weiter: Sein Verbrauch wird für die oberen herausgerechnet.
+- Ein angelegter Eintrag schaltet wirklich, auch wenn die Wärmepumpe im Probebetrieb ist. Jede Schaltung steht mit Begründung im Logbuch.
+- Scheitert eine Schaltung, kommt der nächste Versuch nach 5 min; Problem-Sensor und Logbuch nennen den Grund.
+
+## Wallbox (go-e)
+
+Der go-e-Charger hat eine eigene Überschussregelung, misst aber den Netzanschluss nicht selbst. Energy Hub schickt ihm deshalb alle 5 s die Werte per MQTT, und er regelt den Ladestrom. Nötig sind MQTT in Home Assistant und im go-e, die Leistung am Netzanschluss und am go-e der Eco-Modus mit „PV-Überschuss nutzen“.
+
+| Wert | Bedeutung | Was Energy Hub sendet |
+|---|---|---|
+| `pGrid` | Leistung am Netzanschluss, plus = Bezug | Netz − Anpassung − Verbrauch der Einträge unter der Wallbox − Ladeleistung des Akkus (nur mit „Wallbox dem Akku vorziehen“; Entladen zählt dann als Bezug) |
+| `pPv` | Erzeugung | Leistung der PV-Anlage; ohne Sensor weggelassen |
+| `pAkku` | Akku, minus = lädt | immer 0, weil der Akku schon in `pGrid` steckt |
+
+Gesendet wird an `go-eCharger/<Seriennummer>/ids/set`, QoS 0, ohne „retain“. Der Verbrauch der Wallbox selbst bleibt in `pGrid`, so erwartet es der go-e. Fehlt der Wert vom Netzanschluss, sendet Energy Hub nichts; laut Hersteller gelten die letzten Werte höchstens 10 s.
+
+- **Anpassung Ladeleistung** (−5.000 bis 5.000 W): Plus heißt, das Auto lädt um so viel mehr, aus Akku oder Netz. Minus heißt, so viel bleibt für Akku oder Einspeisung.
+- **Wallbox dem Akku vorziehen:** an = was der Akku lädt, darf auch das Auto nehmen.
+- **Wallbox nach Überschuss:** ab Werk aus. Vor dem Einschalten eine eigene Automation, die an dasselbe Thema sendet, abschalten.
+
+Beispiel: 1.500 W Einspeisung, der Akku lädt mit 1.000 W, vorziehen an, Anpassung 500 W: `pGrid` ist −3.000 W.
+
+Quelle: [API-Schlüssel des go-e, `ids`](https://github.com/goecharger/go-eCharger-API-v2/blob/main/API_KEYS_FIRMWARE/apikeys-de.md).
 
 ## Kamin und Speicher
 
@@ -393,6 +449,10 @@ Welche Entität ein Klick öffnet:
 - `sensor.energy_hub_regelzustand`: `normal`, `boost`, `strong` (stark angehoben) oder `setback`, mit Begründung (`reason`), Zeitpunkt (`since`) und Handbetrieb als Attributen.
 - `binary_sensor.energy_hub_problem`: an, solange etwas die Regelung behindert; die Gründe in Klartext stehen im Attribut `problems`. Benachrichtigen kann Energy Hub selbst (siehe „Benachrichtigung“); für eigene Automationen oder ein Dashboard bleibt der Sensor.
 - `switch.energy_hub_automatik`: Automatik ein oder aus.
+- `switch.energy_hub_<name>`: je Eintrag der Prioritätenliste, nimmt teil oder nicht (etwa die Badheizung im Sommer aus).
+- `binary_sensor.energy_hub_<name>_bei_uberschuss`: je Eintrag, an, solange Energy Hub das Gerät eingeschaltet hat oder genug für ein gemeldetes Gerät übrig ist; der Grund steht im Attribut `status`.
+- `switch.energy_hub_wallbox_nach_uberschuss`, `switch.energy_hub_wallbox_dem_akku_vorziehen`, `number.energy_hub_anpassung_ladeleistung`: siehe „Wallbox (go-e)“.
+- `sensor.energy_hub_netzwert_fur_go_e`: der zuletzt gesendete Wert `pGrid`, alle 30 s nachgeführt.
 - `energy_hub.set_override` (`mode`, optional `minutes`) und `energy_hub.clear_override`: Handbetrieb aus Automationen heraus.
 
 Der Problem-Sensor meldet:
