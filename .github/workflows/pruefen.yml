@@ -20,6 +20,17 @@ jobs:
           node-version: "22"
       - run: node --test tests/test_export.mjs tests/test_energy.mjs
 
+  tests_ha:
+    name: Diagnose in echtem Home Assistant
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements_ha.txt
+      - run: python -m pytest tests_ha -q
+
   hassfest:
     name: Hassfest (Home-Assistant-Vorgaben)
     runs-on: ubuntu-latest
@@ -34,7 +45,7 @@ jobs:
   # wenn beim Repository „Beta-Versionen anzeigen“ eingeschaltet ist.
   release:
     name: Release für neue Version
-    needs: [tests, hassfest]
+    needs: [tests, tests_ha, hassfest]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -2,6 +2,13 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.0.2 – 2026-12-22
+
+- Neu: Diagnose-Datei zum Herunterladen (Einstellungen → Geräte & Dienste → Energy Hub → ⋮). Sie enthält das Momentbild, das Logbuch und alles, womit der Regler rechnet: Schwellen, Messungen, Wartezeiten, Gelerntes.
+- Dazu gehören jetzt: alle eigenen und gewählten Entitäten mit Werten, der Verlauf der letzten 48 Stunden, Tageswerte der letzten 14 Tage, Automationen, die diese Entitäten benutzen, und Warnungen und Fehler aus dem Protokoll von Home Assistant.
+- Gewählte Entitäten, die es nicht mehr gibt, stehen mit ähnlich heißenden Vorschlägen darin.
+- Die Datei lässt sich auch herunterladen, wenn die Einrichtung gerade scheitert. Adressen, Zugangsdaten und Standort sind geschwärzt.
+
 ## 1.0.1 – 2026-12-22
 
 - Diagramme am Handy: Ein Tipp zeigt die Werte, und sie bleiben stehen. Waagrecht wischen verschiebt die Ablesung, ein zweiter Tipp schließt sie.
