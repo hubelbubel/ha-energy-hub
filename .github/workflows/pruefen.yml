@@ -43,7 +43,7 @@ jobs:
       # Feste Version: Neue Regeln von hassfest sollen kein Release blockieren (dev/sperren.sh)
       - run: >-
           docker run --rm -v "$GITHUB_WORKSPACE:/github/workspace"
-          ghcr.io/home-assistant/hassfest:2026.10.4
+          ghcr.io/home-assistant/hassfest:2026.12.3
 
   # Steigt die Version in manifest.json, entsteht nach bestandenen Prüfungen ein Release.
   # Sein Text ist der Abschnitt der Version aus CHANGELOG.md; den zeigt Home Assistant beim Update.
