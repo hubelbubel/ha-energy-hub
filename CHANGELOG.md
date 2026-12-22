@@ -2,6 +2,12 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.2.1 – 2026-12-22
+
+- „Stark anheben (zweite Stufe)“ ist bei neuen Einrichtungen aus. Bei Dimplex fordert diese Stufe („Dunkelgrün“) laut Dimplex-Wiki auch die Flanschheizung und den Tauchheizkörper an, und die brauchen für dieselbe Wärme viel mehr Strom.
+- Ist die zweite Stufe bei dir an, bleibt sie an. Du bekommst dazu einen Hinweis unter Einstellungen → Reparaturen und kannst sie unter Konfigurieren → Regeln ausschalten.
+- Schaltest du die zweite Stufe aus, während stark angehoben ist, geht Energy Hub nach der Mindesthaltezeit zurück auf einfaches Anheben.
+
 ## 1.2.0 – 2026-12-22
 
 - Neuer Bereich „Vorrang“: eine Prioritätenliste, wer den PV-Überschuss zuerst bekommt. Einträge anlegen, nach oben und unten schieben, bearbeiten und einzeln abschalten, auch über einen Schalter je Eintrag.

@@ -67,7 +67,7 @@ class Settings:
     boost_off_w: float = -300
     boost_off_min: float = 15
     # Stark anheben (zweite Stufe): wenn beim Anheben noch so viel übrig ist
-    strong_enabled: bool = True
+    strong_enabled: bool = False
     strong_on_w: float = 2000
     # Warmwasser nachladen: Hysterese vorübergehend auf diesen Wert
     dhw_reload: bool = True
@@ -626,6 +626,13 @@ def _wanted(
             if ok:
                 return Decision(MODE_SETBACK, f"{ended} {text}", "setback")
             return Decision(MODE_NORMAL, ended, "boost_end")
+        if current_mode == MODE_STRONG and not s.strong_enabled and below_for is None:
+            return Decision(
+                MODE_BOOST,
+                "Die zweite Stufe ist ausgeschaltet, für einfaches Anheben reicht es "
+                f"({_measured(off_value, s)}).",
+                "strong_off",
+            )
         extra = strong_value(inputs)
         if current_mode == MODE_BOOST and strong_for is not None and strong_for >= s.boost_on_min:
             assert extra is not None
@@ -729,6 +736,7 @@ SMART_GRID_ALIASES: dict[str, str] = {
     "verstärkt stufe 3 (dunkelgrün)": "strong_boost",
     "abgesenkter betrieb (rot)": "setback",
 }
+STRONG_BOOST_KEY = "strong_boost"
 LOCK_ALIASES: dict[str, str] = {"regenerativ": "regenerative", "keine": "none", "evu-sperre": "utility_lock"}
 
 
@@ -748,6 +756,16 @@ def match_option(wanted: str, offered: Sequence[str]) -> str:
         if option.strip().casefold() in targets:
             return option
     return wanted
+
+
+def requests_electric_heating(option: str) -> bool:
+    """Steht die Option bei Dimplex für Dunkelgrün?
+
+    Laut Dimplex-Wiki fordert Dunkelgrün neben der Wärmepumpe auch die elektrischen
+    Wärmeerzeuger an (Flanschheizung, Tauchheizkörper). An der Anlage nicht geprüft.
+    """
+    key = option.strip().casefold()
+    return SMART_GRID_ALIASES.get(key, key) == STRONG_BOOST_KEY
 
 
 def lock_values(text: str) -> set[str]:

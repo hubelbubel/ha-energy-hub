@@ -584,7 +584,8 @@ def test_strong_raise_and_step_back():
         hass, ctrl = make(
             c.ACT_SMART_GRID,
             **{c.CONF_ENT_BATTERY: BATTERY, c.CONF_BATTERY_SIGN: c.BATTERY_DISCHARGE_POSITIVE,
-               c.CONF_ENT_POWER_EL: POWER_EL, c.CONF_BOOST_ON_LEARNED: False},
+               c.CONF_ENT_POWER_EL: POWER_EL, c.CONF_BOOST_ON_LEARNED: False,
+               c.CONF_STRONG_ENABLED: True},
         )
         hass.states.set(SG, "Hardware-Eingang", options=SG_STRONG)
         hass.states.set(BATTERY, 0, unit_of_measurement="W")

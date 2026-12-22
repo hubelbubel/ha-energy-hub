@@ -7,6 +7,7 @@ from typing import Any
 import custom_components.energy_hub  # noqa: F401 - damit Home Assistant diesen Ordner nimmt
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
@@ -112,4 +113,24 @@ async def test_vorrang_legt_entitaeten_an_und_raeumt_sie_weg(hass: HomeAssistant
     assert (await ruf(type="energy_hub/priority_delete", entry_id=load_id))["success"]
     assert hass.states.get("switch.energy_hub_badheizung") is None
     assert hass.states.get("binary_sensor.energy_hub_badheizung_bei_uberschuss") is None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_hinweis_auf_die_flanschheizung_bis_zum_ausschalten(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, "http", {})
+    alt = {"actuator": "smart_grid", "strong_enabled": True, "opt_strong": "strong_boost"}
+    entry = MockConfigEntry(domain="energy_hub", options=alt)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue("energy_hub", "strong_heater")
+
+    for anders in ({"strong_enabled": False}, {"actuator": "dry_run"}, {"opt_strong": "Stufe 2"}):
+        hass.config_entries.async_update_entry(entry, options=alt)
+        await hass.async_block_till_done()
+        assert issues.async_get_issue("energy_hub", "strong_heater")
+        hass.config_entries.async_update_entry(entry, options={**alt, **anders})
+        await hass.async_block_till_done()
+        assert issues.async_get_issue("energy_hub", "strong_heater") is None, anders
     assert await hass.config_entries.async_unload(entry.entry_id)

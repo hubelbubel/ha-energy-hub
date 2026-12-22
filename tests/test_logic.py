@@ -16,6 +16,7 @@ Inputs, Settings, Timers, Override = logic.Inputs, logic.Settings, logic.Timers,
 NORMAL, BOOST, SETBACK = logic.MODE_NORMAL, logic.MODE_BOOST, logic.MODE_SETBACK
 
 S = Settings()
+S2 = Settings(strong_enabled=True)
 NOON = datetime(2026, 11, 16, 12, 0)
 MORNING = datetime(2026, 11, 16, 7, 0)
 LONG_AGO = NOON - timedelta(hours=5)
@@ -337,38 +338,58 @@ STRONG = logic.MODE_STRONG
 
 def test_strong_timer_runs_only_while_raised():
     sunny = Inputs(NOON, surplus_w=2600)
-    assert logic.update_timers(Timers(), sunny, S, NORMAL).strong_since is None
-    t = logic.update_timers(Timers(), sunny, S, BOOST)
+    assert logic.update_timers(Timers(), sunny, S2, NORMAL).strong_since is None
+    t = logic.update_timers(Timers(), sunny, S2, BOOST)
     assert t.strong_since == NOON
     later = NOON + timedelta(minutes=4)
-    assert logic.update_timers(t, Inputs(later, surplus_w=2100), S, BOOST).strong_since == NOON
-    assert logic.update_timers(t, Inputs(later, surplus_w=1900), S, BOOST).strong_since is None
-    off = Settings(strong_enabled=False)
+    assert logic.update_timers(t, Inputs(later, surplus_w=2100), S2, BOOST).strong_since == NOON
+    assert logic.update_timers(t, Inputs(later, surplus_w=1900), S2, BOOST).strong_since is None
+    off = Settings()
     assert logic.update_timers(Timers(), sunny, off, BOOST).strong_since is None
 
 
 def test_strong_after_delay_and_back_to_boost():
     t = Timers(strong_since=NOON - timedelta(minutes=4))
-    d = run(Inputs(NOON, surplus_w=2600, balance_w=2600), t, mode=BOOST)
+    d = run(Inputs(NOON, surplus_w=2600, balance_w=2600), t, mode=BOOST, settings=S2)
     assert (d.mode, d.rule) == (BOOST, "boost_keep")
     assert "stark angehoben wird nach 10 min" in d.reason
 
     t = Timers(strong_since=NOON - timedelta(minutes=10))
-    d = run(Inputs(NOON, surplus_w=2600, balance_w=2600), t, mode=BOOST)
+    d = run(Inputs(NOON, surplus_w=2600, balance_w=2600), t, mode=BOOST, settings=S2)
     assert (d.mode, d.rule) == (STRONG, "strong")
     assert d.reason == "Trotz Anheben sind seit 10 min mehr als 2.000 W übrig (aktuell 2.600 W)."
 
     # Stark angehoben trägt die PV die Wärmepumpe nicht mehr, für einfaches Anheben reicht es: eine Stufe zurück
     low = Timers(below_since=NOON - timedelta(minutes=15))
-    d = run(Inputs(NOON, surplus_w=0, balance_w=-700, available_w=2800, available_free_w=2800), low, mode=STRONG)
+    d = run(Inputs(NOON, surplus_w=0, balance_w=-700, available_w=2800, available_free_w=2800), low, mode=STRONG, settings=S2)
     assert (d.mode, d.rule) == (BOOST, "strong_end")
     assert d.reason.endswith("Für einfaches Anheben reicht es noch (aktuell 2.800 W für die Wärmepumpe übrig, nötig 1.500 W).")
     # reicht es auch dafür nicht, endet das Anheben ganz
-    d = run(Inputs(NOON, surplus_w=0, balance_w=-700, available_w=900, available_free_w=900), low, mode=STRONG)
+    d = run(Inputs(NOON, surplus_w=0, balance_w=-700, available_w=900, available_free_w=900), low, mode=STRONG, settings=S2)
     assert (d.mode, d.rule) == (NORMAL, "boost_end")
 
-    d = run(Inputs(NOON, surplus_w=900, balance_w=900), Timers(), mode=STRONG)
+    d = run(Inputs(NOON, surplus_w=900, balance_w=900), Timers(), mode=STRONG, settings=S2)
     assert (d.mode, d.rule) == (STRONG, "boost_keep")
+
+
+def test_strong_is_off_by_default_and_steps_back_when_switched_off():
+    assert Settings().strong_enabled is False
+    sunny = Inputs(NOON, surplus_w=2600, balance_w=2600)
+    d = run(sunny, Timers(), mode=STRONG)
+    assert (d.mode, d.rule) == (BOOST, "strong_off")
+    # Die Mindesthaltezeit gilt auch hier
+    d = run(sunny, Timers(), mode=STRONG, since=NOON - timedelta(minutes=5))
+    assert (d.mode, d.rule) == (STRONG, "hold")
+    # Reicht der Überschuss nicht mehr, gilt die Ausschaltregel statt eines Umwegs über Anheben
+    d = run(Inputs(NOON, surplus_w=-900, balance_w=-900), Timers(below_since=NOON), mode=STRONG)
+    assert (d.mode, d.rule) == (STRONG, "boost_keep")
+
+
+def test_dark_green_requests_electric_heating():
+    assert logic.requests_electric_heating("Verstärkt Stufe 3 (dunkelgrün)")
+    assert logic.requests_electric_heating("strong_boost")
+    assert not logic.requests_electric_heating("Verstärkter Betrieb (grün)")
+    assert not logic.requests_electric_heating("Boost 2")
 
 
 def test_storage_ends_strong_like_boost():

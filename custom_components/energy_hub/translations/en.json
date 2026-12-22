@@ -144,6 +144,7 @@
           "off_without_battery": "Raising stops by the surplus plus the battery charging power. It keeps going while PV carries the heat pump and stops when the battery would have to help. Power from the battery does not count as left over for the heat pump. If the forecast fills the battery today anyway, its charging power counts when raising (needs the battery state of charge). Only with a battery power sensor (step Power). Switch off if the surplus sensor already leaves the battery out.",
           "dhw_reload": "Once a day, after noon: when for 10 min only between the heat pump's power and 1.5 times that is left over, the battery is full and the hot water is at least 4 K below its target, Energy Hub lowers the hot water hysteresis for a while. The heat pump then tops up with the last solar power instead of at night. Needs the hysteresis entity (step Actuator) and hot water temperature and target (step Heat pump).",
           "dhw_reload_hyst_k": "Afterwards the previous value is restored, also after a restart.",
+          "strong_enabled": "Off by default. On Dimplex the second stage is “dark green”, which according to the Dimplex wiki also requests the electric heaters (flange heater, immersion heater). They turn 1 kWh of electricity into only 1 kWh of heat, the heat pump into considerably more. Not verified on a real system.",
           "strong_on_w": "Measured on the surplus while raised. If it stays above for as long as for raising, the second stage starts; when PV no longer carries it, back to the first. What the second stage does is set on the heat pump.",
           "smoothing_min": "Short clouds count less. 0 = no smoothing, for example if the sensor is already averaged. If the sensor drops out, its last value counts for 3 more minutes.",
           "min_hold_min": "Protects the compressor from frequent switching. Manual mode and missing readings apply immediately.",
@@ -376,6 +377,7 @@
           "off_without_battery": "Raising stops by the surplus plus the battery charging power. It keeps going while PV carries the heat pump and stops when the battery would have to help. Power from the battery does not count as left over for the heat pump. If the forecast fills the battery today anyway, its charging power counts when raising (needs the battery state of charge). Only with a battery power sensor (step Power). Switch off if the surplus sensor already leaves the battery out.",
           "dhw_reload": "Once a day, after noon: when for 10 min only between the heat pump's power and 1.5 times that is left over, the battery is full and the hot water is at least 4 K below its target, Energy Hub lowers the hot water hysteresis for a while. The heat pump then tops up with the last solar power instead of at night. Needs the hysteresis entity (step Actuator) and hot water temperature and target (step Heat pump).",
           "dhw_reload_hyst_k": "Afterwards the previous value is restored, also after a restart.",
+          "strong_enabled": "Off by default. On Dimplex the second stage is “dark green”, which according to the Dimplex wiki also requests the electric heaters (flange heater, immersion heater). They turn 1 kWh of electricity into only 1 kWh of heat, the heat pump into considerably more. Not verified on a real system.",
           "strong_on_w": "Measured on the surplus while raised. If it stays above for as long as for raising, the second stage starts; when PV no longer carries it, back to the first. What the second stage does is set on the heat pump.",
           "smoothing_min": "Short clouds count less. 0 = no smoothing, for example if the sensor is already averaged. If the sensor drops out, its last value counts for 3 more minutes.",
           "min_hold_min": "Protects the compressor from frequent switching. Manual mode and missing readings apply immediately.",
@@ -528,6 +530,12 @@
       "wallbox_before_battery": {
         "name": "Prefer wallbox over battery"
       }
+    }
+  },
+  "issues": {
+    "strong_heater": {
+      "title": "“Raise strongly” may switch on the electric heater",
+      "description": "The second stage sets the heat pump to “dark green”. According to the Dimplex wiki this also requests the electric heaters (flange heater, immersion heater), which turn 1 kWh of electricity into only 1 kWh of heat. Not verified on a real system.\n\nRecommended is off: Settings → Devices & services → Energy Hub → Configure → Rules, switch off “Raise strongly (second stage)”. This notice then disappears. If you want to keep the second stage, you can ignore it."
     }
   },
   "services": {

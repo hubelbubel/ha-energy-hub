@@ -7,7 +7,7 @@ from .alerts import LEVEL_ISSUES
 from .logic import MODE_BOOST, MODE_NORMAL, MODE_SETBACK, MODE_STRONG
 
 DOMAIN = "energy_hub"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 TITLE = "Energy Hub"
 
 PANEL_URL_PATH = "energy-hub"
@@ -148,6 +148,7 @@ CONF_SMOOTHING_MIN = "smoothing_min"
 CONF_OFF_WITHOUT_BATTERY = "off_without_battery"
 CONF_STRONG_ENABLED = "strong_enabled"
 CONF_STRONG_ON_W = "strong_on_w"
+ISSUE_STRONG_HEATER = "strong_heater"
 CONF_DHW_RELOAD = "dhw_reload"
 CONF_DHW_RELOAD_HYST_K = "dhw_reload_hyst_k"
 CONF_MIN_HOLD_MIN = "min_hold_min"
@@ -239,7 +240,7 @@ DEFAULTS: dict[str, object] = {
     CONF_BOOST_OFF_MIN: 15,
     CONF_SMOOTHING_MIN: 5,
     CONF_OFF_WITHOUT_BATTERY: True,
-    CONF_STRONG_ENABLED: True,
+    CONF_STRONG_ENABLED: False,
     CONF_STRONG_ON_W: 2000,
     CONF_DHW_RELOAD: True,
     CONF_DHW_RELOAD_HYST_K: 2,

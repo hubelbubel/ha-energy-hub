@@ -157,6 +157,7 @@ DE = {
                 "off_without_battery": "Das Anheben endet nach dem Überschuss plus Ladeleistung des Akkus. So läuft es weiter, solange die PV die Wärmepumpe trägt, und endet, wenn der Akku sie stützen müsste. Strom aus dem Akku zählt nicht als übrig für die Wärmepumpe. Wird der Akku laut Prognose heute ohnehin voll, zählt seine Ladeleistung beim Anheben mit (dafür braucht es den Ladestand der Batterie). Wirkt nur mit hinterlegter Leistung der Batterie (Schritt Strom). Ausschalten, wenn der Überschuss-Sensor den Akku schon herausrechnet.",
                 "dhw_reload": "Einmal am Tag, nach Mittag: Wenn für die Wärmepumpe 10 min lang nur noch zwischen ihrer Leistung und dem 1,5-Fachen übrig ist, der Akku voll ist und das Warmwasser mindestens 4 K unter dem Soll liegt, setzt Energy Hub die Warmwasser-Hysterese vorübergehend herab. So lädt die Wärmepumpe mit dem letzten Sonnenstrom nach statt in der Nacht. Braucht die Hysterese-Entität (Schritt Eingriff) sowie Warmwasser-Temperatur und -Soll (Schritt Wärmepumpe).",
                 "dhw_reload_hyst_k": "Nach dem Nachladen kommt der Wert von vorher zurück, auch nach einem Neustart.",
+                "strong_enabled": "Ab Werk aus. Bei Dimplex ist die zweite Stufe „Dunkelgrün“ und fordert laut Dimplex-Wiki zusätzlich die elektrischen Heizungen an (Flanschheizung, Tauchheizkörper). Die machen aus 1 kWh Strom nur 1 kWh Wärme, die Wärmepumpe deutlich mehr. An der Anlage geprüft ist das nicht.",
                 "strong_on_w": "Gemessen am Überschuss, während angehoben ist. Liegt er so lange darüber wie beim Anheben, geht es auf die zweite Stufe; trägt die PV sie nicht mehr, zurück auf die erste. Was die zweite Stufe tut, stellst du an der Wärmepumpe ein.",
                 "smoothing_min": "Kurze Wolken zählen dann weniger. 0 = keine Glättung, etwa wenn der Sensor schon gemittelt ist. Fällt der Sensor aus, gilt sein letzter Wert noch 3 min.",
                 "min_hold_min": "Schützt den Verdichter vor häufigem Umschalten. Handbetrieb und fehlende Messwerte wirken sofort.",
@@ -284,6 +285,12 @@ DE = {
             "automation": {"name": "Automatik"},
             "wallbox": {"name": "Wallbox nach Überschuss"},
             "wallbox_before_battery": {"name": "Wallbox dem Akku vorziehen"},
+        },
+    },
+    "issues": {
+        "strong_heater": {
+            "title": "„Stark anheben“ kann die Flanschheizung einschalten",
+            "description": "Die zweite Stufe stellt die Wärmepumpe auf „Dunkelgrün“. Laut Dimplex-Wiki fordert das zusätzlich die elektrischen Heizungen an (Flanschheizung, Tauchheizkörper), die aus 1 kWh Strom nur 1 kWh Wärme machen. An der Anlage geprüft ist das nicht.\n\nEmpfohlen ist aus: Einstellungen → Geräte & Dienste → Energy Hub → Konfigurieren → Regeln, „Stark anheben (zweite Stufe)“ ausschalten. Der Hinweis verschwindet dann. Soll die zweite Stufe anbleiben, kannst du ihn ignorieren.",
         },
     },
     "services": {
@@ -450,6 +457,7 @@ EN = {
                 "off_without_battery": "Raising stops by the surplus plus the battery charging power. It keeps going while PV carries the heat pump and stops when the battery would have to help. Power from the battery does not count as left over for the heat pump. If the forecast fills the battery today anyway, its charging power counts when raising (needs the battery state of charge). Only with a battery power sensor (step Power). Switch off if the surplus sensor already leaves the battery out.",
                 "dhw_reload": "Once a day, after noon: when for 10 min only between the heat pump's power and 1.5 times that is left over, the battery is full and the hot water is at least 4 K below its target, Energy Hub lowers the hot water hysteresis for a while. The heat pump then tops up with the last solar power instead of at night. Needs the hysteresis entity (step Actuator) and hot water temperature and target (step Heat pump).",
                 "dhw_reload_hyst_k": "Afterwards the previous value is restored, also after a restart.",
+                "strong_enabled": "Off by default. On Dimplex the second stage is “dark green”, which according to the Dimplex wiki also requests the electric heaters (flange heater, immersion heater). They turn 1 kWh of electricity into only 1 kWh of heat, the heat pump into considerably more. Not verified on a real system.",
                 "strong_on_w": "Measured on the surplus while raised. If it stays above for as long as for raising, the second stage starts; when PV no longer carries it, back to the first. What the second stage does is set on the heat pump.",
                 "smoothing_min": "Short clouds count less. 0 = no smoothing, for example if the sensor is already averaged. If the sensor drops out, its last value counts for 3 more minutes.",
                 "min_hold_min": "Protects the compressor from frequent switching. Manual mode and missing readings apply immediately.",
@@ -579,6 +587,12 @@ EN = {
             "wallbox_before_battery": {"name": "Prefer wallbox over battery"},
         },
     },
+    "issues": {
+        "strong_heater": {
+            "title": "“Raise strongly” may switch on the electric heater",
+            "description": "The second stage sets the heat pump to “dark green”. According to the Dimplex wiki this also requests the electric heaters (flange heater, immersion heater), which turn 1 kWh of electricity into only 1 kWh of heat. Not verified on a real system.\n\nRecommended is off: Settings → Devices & services → Energy Hub → Configure → Rules, switch off “Raise strongly (second stage)”. This notice then disappears. If you want to keep the second stage, you can ignore it.",
+        },
+    },
     "services": {
         "set_override": {
             "name": "Start manual mode",
@@ -629,6 +643,7 @@ def build(src: dict) -> dict:
         },
         "selector": src["selector"],
         "entity": src["entity"],
+        "issues": src["issues"],
         "services": src["services"],
     }
 
