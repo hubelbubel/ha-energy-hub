@@ -37,6 +37,8 @@ docs/                       Screenshots für die README
 - **Die Texte für Einrichtung und Optionen stehen in `dev/build_translations.py`.** Nach jeder Änderung dort `python3 dev/build_translations.py` ausführen und beide erzeugten JSON-Dateien mit committen.
 - **Panel:** Rechenfunktionen werden als `export function …` aus `energy-hub-panel.js` exportiert und in `tests/*.mjs` direkt getestet. Neue Rechnungen gehören in solche reinen Funktionen, nicht in die Darstellung. Design „Anthrazit & Gold“: Tokens `--ds-*` (Abschrift aus `ha-mova-vacuum-card/frontend/src/design.ts`, gemeinsam ändern), Attribut `hell`, Reiter `TABS` unten als `.nav`, gezeigter Tag im Kopf. Keine externen Bibliotheken und kein Bundler.
 - **Die Version steht an vier Stellen:** `const.py` (`VERSION`), `manifest.json`, `dev/preview.html` und README („Stand“). Bei einer neuen Version alle vier ändern. `VERSION` dient auch als Cache-Buster für die Panel-URL. Jede neue Version bekommt im selben Commit einen Abschnitt in `CHANGELOG.md` („## 0.5.3 – Datum“, darunter Punkte für Nutzer, deutsch, ohne Interna); ein Test prüft das. Nach dem Push auf `main` legt die CI zur Version in `manifest.json` ein Release an (Tag ohne „v“, etwa `0.5.3`) und nimmt diesen Abschnitt als Text, den Home Assistant beim Update anzeigt. Nur Releases bietet der Marketplace als Update an.
+- **Testbibliotheken:** CI und `dev/setup.sh` installieren die `.lock`-Datei. Änderungen nur in der `.txt`, dann `bash dev/sperren.sh` und beide committen; das setzt auch die Version von hassfest in der CI.
+- **Gemeinsamer Test:** Die CI startet alle eigenen Integrationen zusammen (`ha-zuhause/tests_gemeinsam`), vor dem Release. Lokal: `cd ../ha-zuhause && pytest tests_gemeinsam -q -n auto`. Schlüssel, Attribute und Zustände, die andere Integrationen lesen, nicht einfach umbenennen.
 - **Diagnose:** `diagnose.py` ist der gemeinsame Teil aller Integrationen (Abschrift aus `ha-integration-vorlage`, dort getestet, gemeinsam ändern), `diagnostics.py` ergänzt die eigenen Teile. Der Nutzer schickt nur diese Datei: Neue Zustände und Quellen dort aufnehmen. Teile als `lambda`, weil sie erst bei geladenem Eintrag gerechnet werden.
 - **Prioritätenliste:** Eine Regel für alle: Wer unten steht, weicht, sein Verbrauch zählt für die oberen als übrig (`below`). Das gilt auch für den Überschuss der Wärmepumpe (`surplus_parts`) und `pGrid` der Wallbox. Der eigene Verbrauch der Wallbox bleibt in `pGrid`. Die Formel gleicht der früheren go-e-Automation des Nutzers; ein Test vergleicht beide, nicht ohne Auftrag ändern.
 - Ändert sich das Format der gespeicherten Daten (`Store` im Controller), `STORAGE_VERSION` erhöhen und die Migration bedenken.
@@ -58,7 +60,7 @@ docs/                       Screenshots für die README
 
 ```bash
 pytest tests -q
-python -m pytest tests_ha -q   # Diagnose, braucht requirements_ha.txt (Python 3.14)
+python -m pytest tests_ha -q   # Diagnose, braucht requirements_ha.lock (Python 3.14)
 node --test tests/test_export.mjs tests/test_energy.mjs
 python3 dev/screenshot.py /tmp/shots   # Panel mit Beispieldaten rendern, meldet Konsolenfehler (Playwright + Chromium)
 ```

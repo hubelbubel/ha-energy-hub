@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install pytest
+      - run: pip install -c requirements_dev.lock pytest
       - run: pytest tests -q
       - uses: actions/setup-node@v4
         with:
@@ -28,15 +28,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-      - run: pip install -r requirements_ha.txt
+      - run: pip install -r requirements_ha.lock
       - run: python -m pytest tests_ha -q
+
+  gemeinsam:
+    name: Gemeinsamer Test
+    uses: hubelbubel/ha-zuhause/.github/workflows/gemeinsam.yml@main
 
   hassfest:
     name: Hassfest (Home-Assistant-Vorgaben)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: home-assistant/actions/hassfest@master
+      # Feste Version: Neue Regeln von hassfest sollen kein Release blockieren (dev/sperren.sh)
+      - run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/github/workspace"
+          ghcr.io/home-assistant/hassfest:2026.10.4
 
   # Steigt die Version in manifest.json, entsteht nach bestandenen Prüfungen ein Release.
   # Sein Text ist der Abschnitt der Version aus CHANGELOG.md; den zeigt Home Assistant beim Update.
@@ -45,7 +52,7 @@ jobs:
   # wenn beim Repository „Beta-Versionen anzeigen“ eingeschaltet ist.
   release:
     name: Release für neue Version
-    needs: [tests, tests_ha, hassfest]
+    needs: [tests, tests_ha, gemeinsam, hassfest]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

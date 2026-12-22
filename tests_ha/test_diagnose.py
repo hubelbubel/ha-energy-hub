@@ -1,6 +1,6 @@
 """Diagnose in einem echten Home Assistant (Ordner getrennt von tests/, dort steht fake_ha.py).
 
-Aufruf: pip install -r requirements_ha.txt, dann pytest tests_ha -q
+Aufruf: pip install -r requirements_ha.lock, dann pytest tests_ha -q
 """
 from __future__ import annotations
 

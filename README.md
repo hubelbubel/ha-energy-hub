@@ -503,7 +503,7 @@ Geschwärzt sind IP- und MAC-Adressen, Zugangsdaten, E-Mail-Adressen und Standor
 
 ```bash
 pytest tests                       # Regellogik, Abläufe im Regler, Auffälligkeiten, ohne Home Assistant
-pytest tests_ha                    # Diagnose und Einrichtung in einem echten Home Assistant (requirements_ha.txt, Python 3.14)
+pytest tests_ha                    # Diagnose und Einrichtung in einem echten Home Assistant (requirements_ha.lock, Python 3.14)
 node --test tests/test_export.mjs tests/test_energy.mjs   # Rechenfunktionen für Exporte, Strom und Auswertung
 python3 -m http.server 8000        # dann http://localhost:8000/dev/preview.html
 python3 dev/screenshot.py /tmp/shots   # Panel rendern, beide Exporte erzeugen, Anordnen, Zeitleiste und Tagesleiste prüfen (braucht Playwright und Chrome)
