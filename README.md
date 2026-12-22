@@ -116,7 +116,7 @@ Die Aussagen zur Wärme erscheinen nur, wenn mindestens ein Sensor der Wärmepum
 
 ## Stand
 
-Version 1.0.2. Die Regellogik und die Abläufe im Regler sind durch 102 automatische Tests abgedeckt, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, die Exporte durch 16 und die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage, Logbuch, Anlagenschema, Reiter und Ablesung durch 36 weitere. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers und die Benachrichtigungen sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chromium geprüft, einschließlich Erstellen und Herunterladen beider Exporte, der Reiterleiste mit `?tab=` und dem gezeigten Tag bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App ist das neue Design nicht geprüft. Die Karte fürs Dashboard ist nur in der Vorschau mit Beispieldaten geprüft, einschließlich Klick und Tastatur auf die Werte; ob sie im Karten-Dialog von Home Assistant erscheint und der Dialog mit dem Verlauf aufgeht, ist nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
+Version 1.1.0. Die Regellogik und die Abläufe im Regler sind durch 106 automatische Tests abgedeckt, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, die Exporte durch 16 und die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage, Logbuch, Anlagenschema, Reiter, Ablesung und Überschuss durch 38 weitere. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers und die Benachrichtigungen sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chromium geprüft, einschließlich Erstellen und Herunterladen beider Exporte, der Reiterleiste mit `?tab=` und dem gezeigten Tag bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App ist das neue Design nicht geprüft. Die Karte fürs Dashboard ist nur in der Vorschau mit Beispieldaten geprüft, einschließlich Klick und Tastatur auf die Werte; ob sie im Karten-Dialog von Home Assistant erscheint und der Dialog mit dem Verlauf aufgeht, ist nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
 
 ## Strom der Wärmepumpe: gemessen oder gerechnet
 
@@ -159,7 +159,7 @@ Die Integration [Dimplex Wärmepumpe](https://github.com/hubelbubel/ha-dimplex-w
 - Home Assistant 2025.1 oder neuer.
 - Für die Bereiche, die du nutzen willst, die passenden Sensoren (siehe „Was gebraucht wird“). Keiner davon ist Pflicht.
 - Für die Regelung: Entitäten für die Wärmepumpe. Für Dimplex gibt es die Integration [Dimplex Wärmepumpe](https://github.com/hubelbubel/ha-dimplex-wpm); nach ihrem Umzug vom YAML-Package haben die Entitäten dieselben IDs, auf die die Vorschläge bei der Einrichtung passen. Das frühere Package [`packages/dimplex_wpm.yaml`](packages/dimplex_wpm.yaml) bleibt als Rückfall liegen. Energy Hub versteht beide: den deutschen Text des Packages (etwa „Verstärkter Betrieb (grün)“, „Regenerativ“, „Warmwasser“) und die Schlüssel der Integration (`boost`, `regenerative`, `hot_water`).
-- Ein Sensor für den PV-Überschuss (W oder kW). Geeignet ist auch ein Netzleistungs-Sensor, bei dem Einspeisung negativ ist; das Vorzeichen stellst du ein. Am besten ein ungeglätteter Wert, Energy Hub mittelt selbst.
+- Für den PV-Überschuss: die Leistung am Netzanschluss (Schritt Strom), dann rechnet Energy Hub ihn selbst, oder ein eigener Sensor in W oder kW (siehe „Woher der Überschuss kommt“). Am besten ein ungeglätteter Wert, Energy Hub mittelt selbst.
 - Für das Absenken: ein Sensor „PV-Prognose Rest heute“ (kWh oder Wh), zum Beispiel aus Solcast oder Forecast.Solar. Für ein Absenkfenster über Mitternacht zusätzlich „PV-Prognose morgen“.
 - Damit das Anheben nicht den Akku leert: die Leistung der Batterie im Schritt Strom; damit die Regelung erkennt, ob der Akku ohnehin voll wird, dazu ihr Ladestand.
 - Damit die Regelung die Wärmepumpe aus dem Überschuss herausrechnet und ihre Leistung lernt: die elektrische Leistung der Wärmepumpe, am besten von einem Stromzähler oder einer Stromklemme, dazu „Verdichter läuft“ (siehe „Strom der Wärmepumpe: gemessen oder gerechnet“).
@@ -174,8 +174,8 @@ Energy Hub braucht nicht alle Teile. Was fehlt, lässt das Panel weg oder sagt, 
 |---|---|---|
 | Übersicht | Netzanschluss oder Leistung der PV-Anlage (Schritt Strom) | Ohne Wärmepumpe wird die Heizung nicht erwähnt, die Aussagen zur Wärme entfallen |
 | Strom | Netzanschluss und Leistung der PV-Anlage; für genaue Tageswerte Zähler in kWh | Batterie, Wallbox und Verbraucher erscheinen nur, wenn sie hinterlegt sind |
-| Wärme | ein Sensor der Wärmepumpe | Ohne Wärmepumpe kein Anlagenschema. Mit Sensor für den PV-Überschuss läuft die Regelung trotzdem mit und schreibt ins Logbuch, wann sie angehoben oder abgesenkt hätte |
-| Regelung | Sensor für den PV-Überschuss, für das Absenken die Prognose | Ohne Überschuss bleibt die Heizung im Normalbetrieb |
+| Wärme | ein Sensor der Wärmepumpe | Ohne Wärmepumpe kein Anlagenschema. Mit PV-Überschuss läuft die Regelung trotzdem mit und schreibt ins Logbuch, wann sie angehoben oder abgesenkt hätte |
+| Regelung | Netzanschluss oder eigener Sensor für den PV-Überschuss, für das Absenken die Prognose | Ohne Überschuss bleibt die Heizung im Normalbetrieb |
 
 Ist die Wärmepumpe hinterlegt, meldet aber keiner ihrer Sensoren einen Wert (etwa weil die Modbus-Karte fehlt), zeigt der Bereich Wärme einen Hinweis statt leerer Werte. Ist ein Eingriff gewählt, stehen die fehlgeschlagenen Versuche als Fehler im Logbuch.
 
@@ -201,6 +201,17 @@ Die Regeln werden alle 30 Sekunden in dieser Reihenfolge geprüft:
 
 Wechsel aus den Regeln 4 bis 6 warten eine Mindesthaltezeit ab (20 min), damit der Verdichter nicht taktet. Das gilt auch zwischen den beiden Stufen des Anhebens.
 
+**Woher der Überschuss kommt:** Im Schritt „Photovoltaik“ stellst du ein, ob Energy Hub ihn aus dem Netzanschluss rechnet (ab 1.1, kein Template-Sensor nötig) oder ein eigener Sensor gilt.
+
+| Einstellung | Wirkung |
+|---|---|
+| Aus dem Netzanschluss rechnen | Überschuss = Einspeisung − Bezug, aus der Leistung am Netzanschluss mit ihrem Vorzeichen (Schritt Strom) |
+| Wallbox herausrechnen (Standard an) | die Leistung der Wallbox (Schritt Strom) kommt dazu: Die Wärmepumpe hat Vorrang vor dem Auto. Aus: Das Auto hat Vorrang |
+| Weitere Geräte herausrechnen | ihre Leistung kommt ebenso dazu, etwa eine Badheizung, die selbst nach Überschuss schaltet |
+| Eigener Sensor | wie bis 1.0; Wallbox und weitere Geräte rechnet Energy Hub dann nicht heraus |
+
+Beispiel: 1.000 W Einspeisung, die Wallbox lädt mit 3.000 W, die Badheizung zieht 500 W: Der Überschuss ist 4.500 W. Fehlt der Wert der Wallbox oder eines Geräts, zählt es als 0 W; fehlt der Netzanschluss, gibt es keinen Überschuss. Wärmepumpe und Akku zählen hier nie, auch wenn sie ausgewählt sind; sie haben eigene Regeln (siehe unten).
+
 **Mittelwert:** Die Regeln rechnen mit dem Mittel des Überschusses über die letzten 5 min (einstellbar, 0 = aus). Jeder Messwert zählt, bis der nächste kommt. Eine kurze Wolke setzt die 10 min bis zum Anheben so nicht zurück. Ist der Sensor schon gemittelt, stellst du 0 ein.
 
 **Überschuss ohne Akku:** Hebt die Wärmepumpe an, verbraucht sie den Überschuss, der sie eingeschaltet hat. Am Netzanschluss bleibt dann wenig übrig, und wenn die Sonne nachlässt, stützt der Akku die Wärmepumpe, ohne dass es dort zu sehen ist. Deshalb endet das Anheben nach dem Überschuss plus der Ladeleistung des Akkus (Entladen zählt negativ):
@@ -211,7 +222,7 @@ Wechsel aus den Regeln 4 bis 6 warten eine Mindesthaltezeit ab (20 min), damit d
 | Akku entlädt 200 W | 0 W | −200 W | läuft weiter |
 | Wolke, Akku entlädt 900 W | 0 W | −900 W | endet nach 15 min |
 
-Das gilt nur mit hinterlegter Leistung der Batterie (Schritt Strom); fehlt ihr Wert, zählt der Überschuss. Rechnet dein Überschuss-Sensor den Akku schon heraus, schaltest du „Den Akku herausrechnen“ aus, sonst zählt er doppelt. Zählt dein Sensor die Wallbox nicht mit, hat die Wärmepumpe Vorrang vor dem Auto.
+Das gilt nur mit hinterlegter Leistung der Batterie (Schritt Strom); fehlt ihr Wert, zählt der Überschuss. Rechnet dein Überschuss-Sensor den Akku schon heraus, schaltest du „Den Akku herausrechnen“ aus, sonst zählt er doppelt.
 
 **Für die Wärmepumpe übrig:** Läuft die Wärmepumpe gerade im Normalbetrieb, verbraucht sie den Überschuss selbst, und am Netzanschluss sieht es nach „zu wenig“ aus, obwohl die PV sie trägt. Deshalb wird nicht nach dem Überschuss angehoben, sondern nach dem, was für die Wärmepumpe übrig ist: Überschuss plus ihre elektrische Leistung (Schritt Wärmepumpe). Der Akku lädt zuerst; was er entlädt, zählt nicht als übrig. Ohne Leistung der Wärmepumpe und ohne Akku zählt der Überschuss allein, wie bis Version 0.6.
 
@@ -389,7 +400,7 @@ Der Problem-Sensor meldet:
 | Problem | Wann |
 |---|---|
 | Die Wärmepumpe hat die letzte Vorgabe nicht angenommen | Schreiben an die Stellgröße ist fehlgeschlagen, auch beim erneuten Setzen einer verlorenen Vorgabe, bis eine Vorgabe wieder klappt |
-| Der PV-Überschuss liefert keinen Wert | Sensor hinterlegt, aber länger als 3 min ohne Wert (Automatik an) |
+| Der PV-Überschuss liefert keinen Wert | Netzanschluss oder eigener Sensor hinterlegt, aber länger als 3 min ohne Wert (Automatik an) |
 | Die Stellgröße ist nicht verfügbar | Smart-Grid-Auswahl oder Parallelverschiebung gewählt, Entität fehlt oder ist nicht verfügbar |
 | Die Wärmepumpe meldet keine Werte | Sensoren der Wärmepumpe hinterlegt, keiner hat einen Wert |
 | Die PV-Prognose liefert keinen Wert | Absenken an, Prognose hinterlegt, aber ohne Wert |
@@ -425,7 +436,7 @@ Geschwärzt sind IP- und MAC-Adressen, Zugangsdaten, E-Mail-Adressen und Standor
 
 ```bash
 pytest tests                       # Regellogik, Abläufe im Regler, Auffälligkeiten, ohne Home Assistant
-pytest tests_ha                    # Diagnose in einem echten Home Assistant (requirements_ha.txt, Python 3.14)
+pytest tests_ha                    # Diagnose und Einrichtung in einem echten Home Assistant (requirements_ha.txt, Python 3.14)
 node --test tests/test_export.mjs tests/test_energy.mjs   # Rechenfunktionen für Exporte, Strom und Auswertung
 python3 -m http.server 8000        # dann http://localhost:8000/dev/preview.html
 python3 dev/screenshot.py /tmp/shots   # Panel rendern, beide Exporte erzeugen, Anordnen, Zeitleiste und Tagesleiste prüfen (braucht Playwright und Chrome)

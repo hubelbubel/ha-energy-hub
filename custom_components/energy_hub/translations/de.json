@@ -54,15 +54,20 @@
       },
       "pv": {
         "title": "Photovoltaik",
-        "description": "Nach diesen Werten richtet sich die Regelung. Ohne Überschuss-Sensor bleibt die Heizung im Normalbetrieb.",
+        "description": "Nach diesen Werten richtet sich die Regelung. Am einfachsten rechnet Energy Hub den Überschuss selbst aus dem Netzanschluss (Schritt Strom); eigene Template-Sensoren braucht es dann nicht. Ohne Überschuss bleibt die Heizung im Normalbetrieb.",
         "data": {
-          "ent_pv_surplus": "PV-Überschuss",
-          "surplus_sign": "Vorzeichen des Sensors",
+          "surplus_source": "Woher der PV-Überschuss kommt",
+          "surplus_without_wallbox": "Wallbox herausrechnen",
+          "surplus_ignore": "Weitere Geräte herausrechnen",
+          "ent_pv_surplus": "Eigener Sensor für den PV-Überschuss",
+          "surplus_sign": "Vorzeichen des eigenen Sensors",
           "ent_forecast_today": "PV-Prognose für den Rest des heutigen Tages",
           "ent_forecast_tomorrow": "PV-Prognose für morgen"
         },
         "data_description": {
-          "ent_pv_surplus": "Leistung in W oder kW, die gerade übrig ist, zum Beispiel die Einspeisung am Netzanschluss. Am besten der ungeglättete Wert; Energy Hub mittelt selbst (Schritt Regeln).",
+          "surplus_without_wallbox": "Nur beim Rechnen aus dem Netzanschluss. Ein: Lädt das Auto, zählt sein Strom weiter als Überschuss, die Wärmepumpe hat Vorrang. Aus: Das Auto hat Vorrang. Gebraucht wird die Leistung der Wallbox aus dem Schritt Strom.",
+          "surplus_ignore": "Nur beim Rechnen aus dem Netzanschluss. Leistungs-Sensoren von Geräten, die der Wärmepumpe den Überschuss nicht wegnehmen sollen, etwa eine Badheizung, die selbst nach Überschuss schaltet. Wärmepumpe und Akku gehören nicht hierher, sie rechnet Energy Hub schon selbst heraus.",
+          "ent_pv_surplus": "Nur bei „Eigener Sensor“. Leistung in W oder kW, die gerade übrig ist, zum Beispiel die Einspeisung am Netzanschluss. Am besten der ungeglättete Wert; Energy Hub mittelt selbst (Schritt Regeln).",
           "ent_forecast_today": "Energie in kWh oder Wh, zum Beispiel aus Solcast oder Forecast.Solar. Wird für das Absenken gebraucht.",
           "ent_forecast_tomorrow": "Zählt beim Absenken vor Mitternacht, wenn das Absenkfenster über Mitternacht geht (etwa 21:00–10:00)."
         }
@@ -205,6 +210,7 @@
     },
     "error": {
       "thresholds": "Die Schwelle zum Beenden muss unter der Schwelle zum Anheben liegen.",
+      "grid_required": "Dafür zuerst im Schritt Strom die Leistung am Netzanschluss hinterlegen.",
       "entity_required": "Für diese Stellgröße wird eine Entität gebraucht."
     },
     "abort": {
@@ -280,15 +286,20 @@
       },
       "pv": {
         "title": "Photovoltaik",
-        "description": "Nach diesen Werten richtet sich die Regelung. Ohne Überschuss-Sensor bleibt die Heizung im Normalbetrieb.",
+        "description": "Nach diesen Werten richtet sich die Regelung. Am einfachsten rechnet Energy Hub den Überschuss selbst aus dem Netzanschluss (Schritt Strom); eigene Template-Sensoren braucht es dann nicht. Ohne Überschuss bleibt die Heizung im Normalbetrieb.",
         "data": {
-          "ent_pv_surplus": "PV-Überschuss",
-          "surplus_sign": "Vorzeichen des Sensors",
+          "surplus_source": "Woher der PV-Überschuss kommt",
+          "surplus_without_wallbox": "Wallbox herausrechnen",
+          "surplus_ignore": "Weitere Geräte herausrechnen",
+          "ent_pv_surplus": "Eigener Sensor für den PV-Überschuss",
+          "surplus_sign": "Vorzeichen des eigenen Sensors",
           "ent_forecast_today": "PV-Prognose für den Rest des heutigen Tages",
           "ent_forecast_tomorrow": "PV-Prognose für morgen"
         },
         "data_description": {
-          "ent_pv_surplus": "Leistung in W oder kW, die gerade übrig ist, zum Beispiel die Einspeisung am Netzanschluss. Am besten der ungeglättete Wert; Energy Hub mittelt selbst (Schritt Regeln).",
+          "surplus_without_wallbox": "Nur beim Rechnen aus dem Netzanschluss. Ein: Lädt das Auto, zählt sein Strom weiter als Überschuss, die Wärmepumpe hat Vorrang. Aus: Das Auto hat Vorrang. Gebraucht wird die Leistung der Wallbox aus dem Schritt Strom.",
+          "surplus_ignore": "Nur beim Rechnen aus dem Netzanschluss. Leistungs-Sensoren von Geräten, die der Wärmepumpe den Überschuss nicht wegnehmen sollen, etwa eine Badheizung, die selbst nach Überschuss schaltet. Wärmepumpe und Akku gehören nicht hierher, sie rechnet Energy Hub schon selbst heraus.",
+          "ent_pv_surplus": "Nur bei „Eigener Sensor“. Leistung in W oder kW, die gerade übrig ist, zum Beispiel die Einspeisung am Netzanschluss. Am besten der ungeglättete Wert; Energy Hub mittelt selbst (Schritt Regeln).",
           "ent_forecast_today": "Energie in kWh oder Wh, zum Beispiel aus Solcast oder Forecast.Solar. Wird für das Absenken gebraucht.",
           "ent_forecast_tomorrow": "Zählt beim Absenken vor Mitternacht, wenn das Absenkfenster über Mitternacht geht (etwa 21:00–10:00)."
         }
@@ -431,6 +442,7 @@
     },
     "error": {
       "thresholds": "Die Schwelle zum Beenden muss unter der Schwelle zum Anheben liegen.",
+      "grid_required": "Dafür zuerst im Schritt Strom die Leistung am Netzanschluss hinterlegen.",
       "entity_required": "Für diese Stellgröße wird eine Entität gebraucht."
     }
   },
@@ -445,6 +457,12 @@
       "options": {
         "discharge_positive": "Positiv bedeutet Entladen",
         "charge_positive": "Positiv bedeutet Laden"
+      }
+    },
+    "surplus_source": {
+      "options": {
+        "grid": "Aus dem Netzanschluss rechnen (Schritt Strom)",
+        "sensor": "Eigener Sensor"
       }
     },
     "surplus_sign": {

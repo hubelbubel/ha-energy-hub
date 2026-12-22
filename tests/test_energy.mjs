@@ -472,3 +472,19 @@ test("Ablesung: die Maus zeigt sie beim Überfahren", () => {
   host.onpointerleave({ pointerType: "mouse" });
   assert.deepEqual(log, [1, "zu"]);
 });
+
+test("surplusSeries rechnet Wallbox dazu, lässt Lücken des Netzes und zählt fehlende Geräte als 0", () => {
+  assert.deepEqual(m.surplusSeries([[1000, null, -500], [3000, 3000, null]]), [4000, null, -500]);
+  assert.deepEqual(m.surplusSeries([[1, 2]]), [1, 2]);
+  assert.equal(m.hasSurplus({ surplus_parts: [] }), false);
+  assert.equal(m.hasSurplus({ surplus_parts: [{ id: "sensor.netz", sign: -1 }] }), true);
+});
+
+test("mergeSurplusRows setzt den Verlauf aus Netz und Wallbox zusammen", () => {
+  const rows = m.mergeSurplusRows([
+    { rows: [[10, "-1000"], [30, "unavailable"], [40, "200"]], factor: -1 },
+    { rows: [[10, "0"], [20, "3"], [50, "unknown"]], factor: 1000 },
+  ]);
+  assert.deepEqual(rows, [[10, "1000"], [20, "4000"], [30, "unavailable"], [40, "2800"], [50, "-200"]]);
+  assert.deepEqual(m.mergeSurplusRows([]), []);
+});

@@ -5,7 +5,7 @@ from .alerts import LEVEL_ISSUES
 from .logic import MODE_BOOST, MODE_NORMAL, MODE_SETBACK, MODE_STRONG
 
 DOMAIN = "energy_hub"
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 TITLE = "Energy Hub"
 
 PANEL_URL_PATH = "energy-hub"
@@ -36,6 +36,10 @@ ACTUATORS = (ACT_DRY_RUN, ACT_SMART_GRID, ACT_SHIFT)
 # Vorzeichen des Überschuss-Sensors
 SIGN_SURPLUS_POSITIVE = "surplus_positive"
 SIGN_EXPORT_NEGATIVE = "export_negative"
+
+# Woher der PV-Überschuss kommt: ein eigener Sensor oder aus dem Netzanschluss (Schritt Strom) gerechnet
+SURPLUS_FROM_SENSOR = "sensor"
+SURPLUS_FROM_GRID = "grid"
 
 # --- Wärmepumpe: angezeigte Entitäten -------------------------------------
 CONF_ENT_FLOW = "ent_flow"
@@ -77,6 +81,9 @@ CONF_ENT_SECOND_HEAT = "ent_second_heat"
 CONF_EXPORT_EXTRA = "export_extra"
 
 # --- Photovoltaik ----------------------------------------------------------
+CONF_SURPLUS_SOURCE = "surplus_source"
+CONF_SURPLUS_WITHOUT_WALLBOX = "surplus_without_wallbox"
+CONF_SURPLUS_IGNORE = "surplus_ignore"
 CONF_ENT_SURPLUS = "ent_pv_surplus"
 CONF_SURPLUS_SIGN = "surplus_sign"
 CONF_ENT_FORECAST_TODAY = "ent_forecast_today"
@@ -212,6 +219,9 @@ SUGGESTED_ENTITIES: dict[str, str | list[str]] = {
 }
 
 DEFAULTS: dict[str, object] = {
+    # Wer schon eingerichtet ist, behält seinen Sensor; die Ersteinrichtung schlägt den Netzanschluss vor
+    CONF_SURPLUS_SOURCE: SURPLUS_FROM_SENSOR,
+    CONF_SURPLUS_WITHOUT_WALLBOX: True,
     CONF_SURPLUS_SIGN: SIGN_SURPLUS_POSITIVE,
     CONF_GRID_SIGN: GRID_IMPORT_POSITIVE,
     CONF_BATTERY_SIGN: BATTERY_DISCHARGE_POSITIVE,

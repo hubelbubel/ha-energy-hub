@@ -95,6 +95,13 @@ FIELDS: dict[str, list[tuple[str, Any, bool]]] = {
         ),
     ],
     STEP_PV: [
+        (c.CONF_SURPLUS_SOURCE, _select((c.SURPLUS_FROM_GRID, c.SURPLUS_FROM_SENSOR), "surplus_source"), True),
+        (c.CONF_SURPLUS_WITHOUT_WALLBOX, selector.BooleanSelector(), True),
+        (
+            c.CONF_SURPLUS_IGNORE,
+            selector.EntitySelector(selector.EntitySelectorConfig(domain=["sensor"], multiple=True)),
+            False,
+        ),
         (c.CONF_ENT_SURPLUS, _entity("sensor"), False),
         (
             c.CONF_SURPLUS_SIGN,
@@ -234,6 +241,8 @@ def build_schema(
         suggestion = _existing_only(c.SUGGESTED_ENTITIES.get(key), existing)
         if key in values:
             current = values[key]
+        elif initial and key == c.CONF_SURPLUS_SOURCE and values.get(c.CONF_ENT_GRID):
+            current = c.SURPLUS_FROM_GRID
         elif initial:
             current = c.DEFAULTS.get(key, suggestion)
         elif fresh and isinstance(suggestion, str):
@@ -257,9 +266,11 @@ def merge_step(step: str, values: dict[str, Any], user_input: dict[str, Any]) ->
     return merged
 
 
-def validate_step(step: str, data: dict[str, Any]) -> dict[str, str]:
-    """Prüfungen über mehrere Felder."""
+def validate_step(step: str, data: dict[str, Any], values: dict[str, Any]) -> dict[str, str]:
+    """Prüfungen über mehrere Felder; values: bisher Gespeichertes aus den anderen Schritten."""
     errors: dict[str, str] = {}
+    if step == STEP_PV and data[c.CONF_SURPLUS_SOURCE] == c.SURPLUS_FROM_GRID and not values.get(c.CONF_ENT_GRID):
+        errors[c.CONF_SURPLUS_SOURCE] = "grid_required"
     if step == STEP_RULES and data[c.CONF_BOOST_OFF_W] >= data[c.CONF_BOOST_ON_W]:
         errors["base"] = "thresholds"
     if step == STEP_ACTUATOR:
@@ -284,7 +295,7 @@ class EnergyHubConfigFlow(ConfigFlow, domain=c.DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = validate_step(step, user_input)
+            errors = validate_step(step, user_input, self._values)
             if not errors:
                 self._values = merge_step(step, self._values, user_input)
                 if next_step is None:
@@ -359,7 +370,7 @@ class EnergyHubOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         current = dict(self.config_entry.options)
         if user_input is not None:
-            errors = validate_step(step, user_input)
+            errors = validate_step(step, user_input, current)
             if not errors:
                 return self.async_create_entry(data=merge_step(step, current, user_input))
         values = {**current, **(user_input or {})}

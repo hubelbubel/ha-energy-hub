@@ -2,6 +2,13 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.1.0 – 2026-12-22
+
+- Energy Hub rechnet den PV-Überschuss jetzt selbst aus dem Netzanschluss. Ein eigener Template-Sensor dafür ist nicht mehr nötig. Umstellen unter Konfigurieren → Photovoltaik mit „Aus dem Netzanschluss rechnen“. Wer nichts ändert, behält seinen Sensor.
+- Die Wallbox lässt sich dabei herausrechnen (ab Werk an): Lädt das Auto, hat die Wärmepumpe Vorrang. Weitere Geräte, etwa eine Badheizung, lassen sich dazu auswählen.
+- Fehlt der Wert der Wallbox oder eines Geräts, zählt es als 0 W. Dann wird eher zu wenig als zu viel angehoben.
+- Verlauf, Export und „So wird geregelt“ zeigen denselben Überschuss, mit dem geregelt wird.
+
 ## 1.0.2 – 2026-12-22
 
 - Neu: Diagnose-Datei zum Herunterladen (Einstellungen → Geräte & Dienste → Energy Hub → ⋮). Sie enthält das Momentbild, das Logbuch und alles, womit der Regler rechnet: Schwellen, Messungen, Wartezeiten, Gelerntes.

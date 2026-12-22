@@ -835,6 +835,41 @@ export function bindReadout(host, { g, at, x, show, hide, tip = null }) {
   }
 }
 
+/** Ist ein PV-Überschuss hinterlegt, als eigener Sensor oder aus dem Netzanschluss gerechnet? */
+export function hasSurplus(snap) {
+  return Boolean(snap?.surplus_parts?.length);
+}
+
+/**
+ * PV-Überschuss je Raster aus seinen Teilen (in W, mit Vorzeichen): zuerst der Netzanschluss oder
+ * der eigene Sensor, dann Wallbox und andere Geräte. Ohne den ersten Wert bleibt eine Lücke, ein
+ * fehlendes Gerät zählt als 0, wie im Regler.
+ */
+export function surplusSeries(grids) {
+  const [main, ...added] = grids;
+  return main.map((v, i) => (v === null ? null : added.reduce((sum, g) => sum + (g[i] ?? 0), v)));
+}
+
+/**
+ * Dasselbe für Verlaufszeilen [[Zeit, Rohzustand]] mit je einem Faktor: eine gemeinsame Reihe in W,
+ * mit einer Zeile bei jeder Änderung eines Teils.
+ */
+export function mergeSurplusRows(parts) {
+  const events = parts.flatMap(({ rows, factor }, p) => rows.map(([t, s]) => {
+    const v = isGap(s) ? NaN : Number(s);
+    return [t, p, Number.isFinite(v) ? v * factor : null];
+  }));
+  events.sort((a, b) => a[0] - b[0]);
+  const now = parts.map(() => null);
+  const out = [];
+  events.forEach(([t, p, v], i) => {
+    now[p] = v;
+    if (i + 1 < events.length && events[i + 1][0] === t) return;
+    out.push([t, now[0] === null ? "unavailable" : String(now.reduce((sum, x) => sum + (x ?? 0), 0))]);
+  });
+  return out;
+}
+
 /** Endet das Anheben nach dem Überschuss ohne Akku? Nur mit hinterlegter Leistung der Batterie. */
 export function usesBalance(settings, entities) {
   return Boolean(settings?.off_without_battery && entities?.ent_battery_power);
@@ -1784,19 +1819,19 @@ class EnergyHubPanel extends HTMLElement {
     if (hasHp) {
       $.reason.textContent = st.override ? "" : st.reason;
     } else {
-      $.reason.textContent = cfg.ent_pv_surplus && !st.override ? `Die Regelung stünde gerade auf ${MODE_NAME[st.mode]}. ${st.reason}` : "";
+      $.reason.textContent = hasSurplus(snap) && !st.override ? `Die Regelung stünde gerade auf ${MODE_NAME[st.mode]}. ${st.reason}` : "";
     }
     $.nohp.hidden = hasHp;
     if (!hasHp) {
       $.nohp.replaceChildren(
         "Für die Wärmepumpe sind noch keine Sensoren hinterlegt. ",
-        cfg.ent_pv_surplus ? "Die Regelung läuft trotzdem mit und schreibt ins Logbuch, wann sie angehoben oder abgesenkt hätte. " : "",
+        hasSurplus(snap) ? "Die Regelung läuft trotzdem mit und schreibt ins Logbuch, wann sie angehoben oder abgesenkt hätte. " : "",
         $.nohpLink);
     }
     $.silent.hidden = !hasHp || !this._heatPumpSilent();
     $.schema.toggleAttribute("hidden", !hasHp); // SVG kennt die Eigenschaft hidden nicht
     $.dry.hidden = !st.dry_run || !hasHp;
-    $.nopv.hidden = Boolean(cfg.ent_pv_surplus);
+    $.nopv.hidden = hasSurplus(snap);
     if (st.last_error) {
       this._fail(`Die Wärmepumpe hat die letzte Vorgabe nicht angenommen: ${st.last_error}`);
     } else if ($.error.textContent.startsWith("Die Wärmepumpe hat")) {
@@ -1830,7 +1865,7 @@ class EnergyHubPanel extends HTMLElement {
   _renderFacts() {
     const { state: st, entities: cfg, settings: set } = this._snap;
     const items = [];
-    if (cfg.ent_pv_surplus) {
+    if (hasSurplus(this._snap)) {
       const on = st.on || null;
       const raised = RAISED.includes(st.mode);
       const above = minutesSince(st.above_since);
@@ -1935,6 +1970,10 @@ class EnergyHubPanel extends HTMLElement {
         ? " Übrig ist der Überschuss plus das, was die Wärmepumpe gerade selbst zieht."
         : " Übrig ist der Überschuss.";
       if (usesBalance(set, cfg)) on += " Der Akku lädt zuerst, Strom aus ihm zählt nicht.";
+    }
+    if ((this._snap.surplus_parts || []).length > 1) {
+      const names = this._snap.surplus_parts.slice(1).map((x) => this._hass?.states?.[x.id]?.attributes?.friendly_name || x.id);
+      on += ` Im Überschuss herausgerechnet, die Wärmepumpe hat also Vorrang: ${names.join(", ")}.`;
     }
     const parts = [
       `${on}${mean}`,
@@ -3081,8 +3120,8 @@ class EnergyHubPanel extends HTMLElement {
     const energy = (id) => ({ wh: 0.001, mwh: 1000 }[unitOf(id).toLowerCase()] || 1);
     const plan = [];
     const num = (name, id, factor = 1, unit = "") => plan.push({ name, id, type: "num", factor, unit });
-    const surplusFactor = power(cfg.ent_pv_surplus) * (snap.settings.surplus_sign === "export_negative" ? -1 : 1);
-    num("pv_ueberschuss_w", cfg.ent_pv_surplus, surplusFactor, "W");
+    const parts = snap.surplus_parts || [];
+    plan.push({ name: "pv_ueberschuss_w", id: parts.map((x) => x.id).join(" + ") || null, type: "num", factor: 1, unit: "W", surplus: true });
     num("pv_prognose_rest_heute_kwh", cfg.ent_forecast_today, energy(cfg.ent_forecast_today), "kWh");
     num("pv_prognose_morgen_kwh", cfg.ent_forecast_tomorrow, energy(cfg.ent_forecast_tomorrow), "kWh");
     num("aussen_c", cfg.ent_outdoor, 1, "°C");
@@ -3128,6 +3167,21 @@ class EnergyHubPanel extends HTMLElement {
       entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false,
     });
     return (hist?.[id] || []).map((r) => [((r.lu ?? r.lc) || 0) * 1000, r.s]);
+  }
+
+  /** Verlauf des PV-Überschusses in W, aus allen Teilen zusammengesetzt. */
+  async _surplusHistory(t0, t1) {
+    const parts = [];
+    for (const { id, sign } of this._snap.surplus_parts || []) {
+      parts.push({ rows: await this._history(id, t0, t1), factor: sign * this._powerFactor(id) });
+    }
+    return mergeSurplusRows(parts);
+  }
+
+  /** Faktor von der Einheit einer Leistung in W. */
+  _powerFactor(id) {
+    const unit = String(this._hass.states?.[id]?.attributes?.unit_of_measurement || "").toLowerCase();
+    return { kw: 1000, mw: 1e6 }[unit] || 1;
   }
 
   async _runExport() {
@@ -3193,7 +3247,7 @@ class EnergyHubPanel extends HTMLElement {
       let rows = [];
       if (col.id) {
         say(`Lade ${++done} von ${total}: ${col.name}`);
-        rows = await this._history(col.id, t0, created);
+        rows = col.surplus ? await this._surplusHistory(t0, created) : await this._history(col.id, t0, created);
         if (token !== this._exportToken) return null;
       }
       if (col.type === "num") {
@@ -3224,13 +3278,13 @@ class EnergyHubPanel extends HTMLElement {
       comp: cfg.ent_compressor, status: cfg.ent_status, mode: snap.state.state_entity_id,
       outdoor: cfg.ent_outdoor, flow: cfg.ent_flow, ret: cfg.ent_return, retTarget: cfg.ent_return_target,
       dhw: cfg.ent_dhw, dhwTarget: cfg.ent_dhw_target, pEl: cfg.ent_power_el, pHeat: cfg.ent_power_heat,
-      surplus: cfg.ent_pv_surplus, heater: cfg.ent_heater, second: cfg.ent_second_heat,
+      surplus: (snap.surplus_parts || []).map((x) => x.id).join(" + ") || null, heater: cfg.ent_heater, second: cfg.ent_second_heat,
       eEl: cfg.ent_energy_el, eHeat: cfg.ent_energy_heat, eDhw: cfg.ent_energy_dhw, eEnv: cfg.ent_energy_env,
       storage: cfg.ent_storage, fireplace: cfg.ent_fireplace, lock: cfg.ent_lock,
     };
     const factors = {
       pEl: power(source.pEl), pHeat: power(source.pHeat),
-      surplus: power(source.surplus) * (snap.settings.surplus_sign === "export_negative" ? -1 : 1),
+      surplus: 1,
       eEl: energy(source.eEl), eHeat: energy(source.eHeat), eDhw: energy(source.eDhw), eEnv: energy(source.eEnv),
     };
     const wanted = EFF_KEYS.filter((key) => source[key]);
@@ -3238,7 +3292,7 @@ class EnergyHubPanel extends HTMLElement {
     let done = 0;
     for (const key of wanted) {
       say(`Lade ${++done} von ${wanted.length}: ${source[key]}`);
-      data[key] = await this._history(source[key], t0, created);
+      data[key] = key === "surplus" ? await this._surplusHistory(t0, created) : await this._history(source[key], t0, created);
       if (token !== this._exportToken) return null;
     }
     say("Werte aus …");
@@ -3324,9 +3378,9 @@ class EnergyHubPanel extends HTMLElement {
     const { t0, t1 } = dayWindow(shown, range.hours, 1, Date.now());
     const cfg = snap.entities;
     const numeric = [
-      { key: "surplus", id: cfg.ent_pv_surplus }, ...SERIES.map((x) => ({ key: x.key, id: cfg[x.ent] })),
-      { key: "charge", id: cfg.ent_pv_surplus && usesBalance(snap.settings, cfg) ? cfg.ent_battery_power : null },
-      { key: "wp", id: cfg.ent_pv_surplus ? cfg.ent_power_el : null },
+      ...(snap.surplus_parts || []).map((x, i) => ({ key: `surplus${i}`, id: x.id, sign: x.sign })), ...SERIES.map((x) => ({ key: x.key, id: cfg[x.ent] })),
+      { key: "charge", id: hasSurplus(snap) && usesBalance(snap.settings, cfg) ? cfg.ent_battery_power : null },
+      { key: "wp", id: hasSurplus(snap) ? cfg.ent_power_el : null },
       { key: "storage", id: cfg.ent_storage }, { key: "fireplace", id: cfg.ent_fireplace },
       { key: "retTarget", id: cfg.ent_storage ? cfg.ent_return_target : null },
     ].filter((x) => x.id);
@@ -3340,7 +3394,7 @@ class EnergyHubPanel extends HTMLElement {
     const fromStats = {};
 
     try {
-      let pending = numeric.map((x) => x.id);
+      let pending = [...new Set(numeric.map((x) => x.id))];
       if ((range.hours > 48 || shown !== null) && pending.length) {
         // Lange Zeiträume und frühere Tage aus der Statistik: spart Datenverkehr, und die Stundenwerte
         // bleiben, wenn der Verlauf schon gelöscht ist.
@@ -3374,20 +3428,22 @@ class EnergyHubPanel extends HTMLElement {
     const step = (t1 - t0) / n;
     const now = Date.now();
     const chart = { t0, t1, n, step, series: {}, modes: new Array(n).fill(null) };
-    for (const { key, id } of numeric) {
+    for (const { key, id, sign } of numeric) {
       const st = this._hass.states?.[id];
       const unit = String(st?.attributes?.unit_of_measurement || "").toLowerCase();
       let factor = 1;
-      if (key === "surplus") {
-        factor = { kw: 1000, mw: 1e6 }[unit] || 1;
-        if (snap.settings.surplus_sign === "export_negative") factor = -factor;
-      }
+      if (sign) factor = sign * this._powerFactor(id); // Teil des PV-Überschusses
       if (key === "charge") { // Ladeleistung positiv, Entladen negativ
         factor = { kw: 1000, mw: 1e6 }[unit] || 1;
         if (snap.settings.battery_sign !== "charge_positive") factor = -factor;
       }
       if (key === "wp") factor = { kw: 1000, mw: 1e6 }[unit] || 1;
       chart.series[key] = historyGrid(fromStats[id], raw[id], t0, step, n, Math.min(t1, now), factor);
+    }
+    if (hasSurplus(snap)) {
+      const keys = snap.surplus_parts.map((_x, i) => `surplus${i}`);
+      chart.series.surplus = surplusSeries(keys.map((key) => chart.series[key]));
+      for (const key of keys) delete chart.series[key];
     }
     if (chart.series.surplus && chart.series.charge) {
       chart.series.balance = balanceSeries(chart.series.surplus, chart.series.charge);

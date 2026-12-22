@@ -172,6 +172,8 @@ SETTING_KEYS = (
     c.CONF_SHIFT_BOOST_K,
     c.CONF_SHIFT_STRONG_K,
     c.CONF_SHIFT_SETBACK_K,
+    c.CONF_SURPLUS_SOURCE,
+    c.CONF_SURPLUS_WITHOUT_WALLBOX,
     c.CONF_SURPLUS_SIGN,
     c.CONF_STORAGE_READY_DELTA_K,
     c.CONF_STORAGE_READY_C,
@@ -429,8 +431,10 @@ class Controller:
     # ---------------------------------------------------------------- Messwerte
     def _number(self, key: str) -> tuple[float | None, str]:
         entity_id = self.options.get(key)
-        if not entity_id:
-            return None, ""
+        return self._state_number(entity_id) if entity_id else (None, "")
+
+    def _state_number(self, entity_id: str) -> tuple[float | None, str]:
+        """Zahlenwert und Einheit einer Entität; None ohne Wert."""
         state = self.hass.states.get(entity_id)
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE, ""):
             return None, ""
@@ -439,6 +443,44 @@ class Controller:
         except ValueError:
             return None, ""
         return value, str(state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) or "").strip().lower()
+
+    def _state_w(self, entity_id: str) -> float | None:
+        """Leistung einer Entität in W."""
+        value, unit = self._state_number(entity_id)
+        return None if value is None else value * _POWER_FACTORS.get(unit, 1.0)
+
+    @property
+    def surplus_parts(self) -> list[tuple[str, int]]:
+        """Woraus der PV-Überschuss besteht: (Entität, Vorzeichen), das Wichtigste zuerst; leer = keiner.
+
+        Aus dem Netzanschluss gerechnet kommt der Verbrauch der Wallbox und der gewählten Geräte
+        wieder dazu: Sie sollen der Wärmepumpe den Überschuss nicht wegnehmen. Die Wärmepumpe und
+        der Akku haben eigene Regeln und zählen hier nie, sonst wären sie doppelt drin.
+        """
+        o = self.options
+        if o[c.CONF_SURPLUS_SOURCE] != c.SURPLUS_FROM_GRID:
+            entity_id = o.get(c.CONF_ENT_SURPLUS)
+            sign = -1 if o[c.CONF_SURPLUS_SIGN] == c.SIGN_EXPORT_NEGATIVE else 1
+            return [(entity_id, sign)] if entity_id else []
+        grid = o.get(c.CONF_ENT_GRID)
+        if not grid:
+            return []
+        added = [o.get(c.CONF_ENT_WALLBOX)] if o[c.CONF_SURPLUS_WITHOUT_WALLBOX] else []
+        added += o.get(c.CONF_SURPLUS_IGNORE) or []
+        never = {None, "", grid, o.get(c.CONF_ENT_POWER_EL), o.get(c.CONF_ENT_BATTERY)}
+        return [(grid, 1 if o[c.CONF_GRID_SIGN] == c.GRID_EXPORT_POSITIVE else -1)] + [
+            (entity_id, 1) for entity_id in dict.fromkeys(added) if entity_id not in never
+        ]
+
+    def _surplus_w(self) -> float | None:
+        """PV-Überschuss in W. Ohne den ersten Wert None; fehlt ein Gerät, zählt es als 0."""
+        parts = self.surplus_parts
+        if not parts:
+            return None
+        values = [self._state_w(entity_id) for entity_id, _sign in parts]
+        if values[0] is None:
+            return None
+        return sum(sign * (value or 0.0) for (_id, sign), value in zip(parts, values, strict=True))
 
     def _power_w(self, key: str) -> float | None:
         value, unit = self._number(key)
@@ -476,10 +518,8 @@ class Controller:
         """
         o = self.options
         smoothing = float(o[c.CONF_SMOOTHING_MIN])
-        surplus = self._power_w(c.CONF_ENT_SURPLUS)
+        surplus = self._surplus_w()
         if surplus is not None:
-            if o[c.CONF_SURPLUS_SIGN] == c.SIGN_EXPORT_NEGATIVE:
-                surplus = -surplus
             charge = (self._charge_w() if self.off_without_battery else None) or 0.0
             heat_pump = self._heat_pump_w() or 0.0
             values = {
@@ -1027,8 +1067,9 @@ class Controller:
         out: list[str] = []
         if self._last_error:
             out.append(f"Die Wärmepumpe hat die letzte Vorgabe nicht angenommen: {self._last_error}")
-        if o.get(c.CONF_ENT_SURPLUS) and self._decision.rule == "no_data":
-            out.append(f"Der PV-Überschuss ({o[c.CONF_ENT_SURPLUS]}) liefert keinen Wert.")
+        parts = self.surplus_parts
+        if parts and self._decision.rule == "no_data":
+            out.append(f"Der PV-Überschuss ({parts[0][0]}) liefert keinen Wert.")
         actuator = o[c.CONF_ACTUATOR]
         key = {c.ACT_SMART_GRID: c.CONF_ENT_SMART_GRID, c.ACT_SHIFT: c.CONF_ENT_SHIFT}.get(actuator)
         if key and self._missing(key):
@@ -1045,7 +1086,7 @@ class Controller:
         gone = sorted({
             str(o[k]) for k in CHECKED_KEYS
             if o.get(k) and k != key and self.hass.states.get(str(o[k])) is None
-        })
+        } | {entity_id for entity_id, _sign in parts[1:] if self.hass.states.get(entity_id) is None})
         if gone:
             out.append(f"In den Einstellungen stehen Entitäten, die es nicht gibt: {', '.join(gone)}. "
                        "Vermutlich wurden sie umbenannt; bitte in den Einstellungen neu wählen.")
@@ -1351,9 +1392,14 @@ class Controller:
         o = self.options
         inputs = self._inputs
         override = self._data.get("override")
+        entities = {key: o.get(key) or None for key in ENTITY_KEYS}
+        if o[c.CONF_SURPLUS_SOURCE] == c.SURPLUS_FROM_GRID:
+            entities[c.CONF_ENT_SURPLUS] = None  # der eigene Sensor zählt dann nicht
         data: dict[str, Any] = {
             "version": c.VERSION,
-            "entities": {key: o.get(key) or None for key in ENTITY_KEYS},
+            "entities": entities,
+            # Woraus der Überschuss besteht; das Panel rechnet Verlauf und Export daraus
+            "surplus_parts": [{"id": entity_id, "sign": sign} for entity_id, sign in self.surplus_parts],
             "export_extra": list(o.get(c.CONF_EXPORT_EXTRA) or []),
             "consumers": list(o.get(c.CONF_CONSUMERS) or []),
             "settings": {key: o.get(key) for key in SETTING_KEYS},

@@ -21,7 +21,7 @@ jobs:
       - run: node --test tests/test_export.mjs tests/test_energy.mjs
 
   tests_ha:
-    name: Diagnose in echtem Home Assistant
+    name: Diagnose und Einrichtung in echtem Home Assistant
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1306,3 +1306,73 @@ def test_umbenannte_entitaet_wird_gemeldet():
         assert "sensor.pv_power" not in " ".join(ctrl.problems)
 
     asyncio.run(run())
+
+
+NETZ = "sensor.netz_leistung"
+WALLBOX = "sensor.goe_leistung"
+BAD = "sensor.badheizung_leistung"
+
+
+def make_grid(**extra):
+    """Überschuss aus dem Netzanschluss: 1.000 W Einspeisung, Wallbox 3 kW, Badheizung 500 W."""
+    hass, ctrl = make(c.ACT_DRY_RUN, **{
+        c.CONF_SURPLUS_SOURCE: c.SURPLUS_FROM_GRID, c.CONF_ENT_GRID: NETZ,
+        c.CONF_ENT_WALLBOX: WALLBOX, c.CONF_SURPLUS_IGNORE: [BAD], **extra,
+    })
+    hass.states.set(NETZ, -1000, unit_of_measurement="W")
+    hass.states.set(WALLBOX, 3, unit_of_measurement="kW")
+    hass.states.set(BAD, 500, unit_of_measurement="W")
+    return hass, ctrl
+
+
+def test_ueberschuss_aus_dem_netzanschluss_ohne_wallbox_und_geraete():
+    async def run():
+        _hass, ctrl = make_grid()
+        await ctrl.async_start()
+        await tick(ctrl)
+        snap = ctrl.snapshot()
+        assert snap["state"]["inputs"]["surplus_w"] == 4500
+        assert snap["surplus_parts"] == [
+            {"id": NETZ, "sign": -1}, {"id": WALLBOX, "sign": 1}, {"id": BAD, "sign": 1}
+        ]
+        # Der früher gewählte eigene Sensor zählt nicht mehr
+        assert snap["entities"]["ent_pv_surplus"] is None
+
+    asyncio.run(run())
+
+
+def test_ueberschuss_mit_wallbox_und_umgekehrtem_vorzeichen():
+    async def run():
+        hass, ctrl = make_grid(**{
+            c.CONF_SURPLUS_WITHOUT_WALLBOX: False, c.CONF_SURPLUS_IGNORE: [],
+            c.CONF_GRID_SIGN: c.GRID_EXPORT_POSITIVE,
+        })
+        hass.states.set(NETZ, 1.2, unit_of_measurement="kW")
+        await ctrl.async_start()
+        await tick(ctrl)
+        assert ctrl.snapshot()["state"]["inputs"]["surplus_w"] == 1200
+
+    asyncio.run(run())
+
+
+def test_ueberschuss_ohne_wert_eines_geraets_und_ohne_netz():
+    async def run():
+        hass, ctrl = make_grid()
+        hass.states.set(WALLBOX, "unavailable")
+        await ctrl.async_start()
+        await tick(ctrl)
+        assert ctrl.snapshot()["state"]["inputs"]["surplus_w"] == 1500  # Wallbox zählt als 0
+        hass.states.set(NETZ, "unavailable")
+        await tick(ctrl, minutes=5)
+        assert ctrl.snapshot()["state"]["inputs"]["surplus_w"] is None
+        assert any(NETZ in text for text in ctrl.problems)
+
+    asyncio.run(run())
+
+
+def test_waermepumpe_und_akku_zaehlen_beim_herausrechnen_nie_doppelt():
+    _hass, ctrl = make_grid(**{
+        c.CONF_ENT_POWER_EL: "sensor.wp_w", c.CONF_ENT_BATTERY: "sensor.akku_w",
+        c.CONF_SURPLUS_IGNORE: [WALLBOX, "sensor.wp_w", "sensor.akku_w", NETZ, BAD],
+    })
+    assert [entity_id for entity_id, _sign in ctrl.surplus_parts] == [NETZ, WALLBOX, BAD]

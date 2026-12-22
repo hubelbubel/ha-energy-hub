@@ -67,15 +67,20 @@ DE = {
         },
         "pv": {
             "title": "Photovoltaik",
-            "description": "Nach diesen Werten richtet sich die Regelung. Ohne Überschuss-Sensor bleibt die Heizung im Normalbetrieb.",
+            "description": "Nach diesen Werten richtet sich die Regelung. Am einfachsten rechnet Energy Hub den Überschuss selbst aus dem Netzanschluss (Schritt Strom); eigene Template-Sensoren braucht es dann nicht. Ohne Überschuss bleibt die Heizung im Normalbetrieb.",
             "data": {
-                "ent_pv_surplus": "PV-Überschuss",
-                "surplus_sign": "Vorzeichen des Sensors",
+                "surplus_source": "Woher der PV-Überschuss kommt",
+                "surplus_without_wallbox": "Wallbox herausrechnen",
+                "surplus_ignore": "Weitere Geräte herausrechnen",
+                "ent_pv_surplus": "Eigener Sensor für den PV-Überschuss",
+                "surplus_sign": "Vorzeichen des eigenen Sensors",
                 "ent_forecast_today": "PV-Prognose für den Rest des heutigen Tages",
                 "ent_forecast_tomorrow": "PV-Prognose für morgen",
             },
             "data_description": {
-                "ent_pv_surplus": "Leistung in W oder kW, die gerade übrig ist, zum Beispiel die Einspeisung am Netzanschluss. Am besten der ungeglättete Wert; Energy Hub mittelt selbst (Schritt Regeln).",
+                "surplus_without_wallbox": "Nur beim Rechnen aus dem Netzanschluss. Ein: Lädt das Auto, zählt sein Strom weiter als Überschuss, die Wärmepumpe hat Vorrang. Aus: Das Auto hat Vorrang. Gebraucht wird die Leistung der Wallbox aus dem Schritt Strom.",
+                "surplus_ignore": "Nur beim Rechnen aus dem Netzanschluss. Leistungs-Sensoren von Geräten, die der Wärmepumpe den Überschuss nicht wegnehmen sollen, etwa eine Badheizung, die selbst nach Überschuss schaltet. Wärmepumpe und Akku gehören nicht hierher, sie rechnet Energy Hub schon selbst heraus.",
+                "ent_pv_surplus": "Nur bei „Eigener Sensor“. Leistung in W oder kW, die gerade übrig ist, zum Beispiel die Einspeisung am Netzanschluss. Am besten der ungeglättete Wert; Energy Hub mittelt selbst (Schritt Regeln).",
                 "ent_forecast_today": "Energie in kWh oder Wh, zum Beispiel aus Solcast oder Forecast.Solar. Wird für das Absenken gebraucht.",
                 "ent_forecast_tomorrow": "Zählt beim Absenken vor Mitternacht, wenn das Absenkfenster über Mitternacht geht (etwa 21:00–10:00).",
             },
@@ -219,6 +224,7 @@ DE = {
     "menu_title": "Energy Hub einstellen",
     "errors": {
         "thresholds": "Die Schwelle zum Beenden muss unter der Schwelle zum Anheben liegen.",
+        "grid_required": "Dafür zuerst im Schritt Strom die Leistung am Netzanschluss hinterlegen.",
         "entity_required": "Für diese Stellgröße wird eine Entität gebraucht.",
     },
     "abort": {"single_instance_allowed": "Energy Hub ist bereits eingerichtet."},
@@ -233,6 +239,12 @@ DE = {
             "options": {
                 "discharge_positive": "Positiv bedeutet Entladen",
                 "charge_positive": "Positiv bedeutet Laden",
+            }
+        },
+        "surplus_source": {
+            "options": {
+                "grid": "Aus dem Netzanschluss rechnen (Schritt Strom)",
+                "sensor": "Eigener Sensor",
             }
         },
         "surplus_sign": {
@@ -342,15 +354,20 @@ EN = {
         },
         "pv": {
             "title": "Photovoltaics",
-            "description": "The control follows these values. Without a surplus sensor the heating stays in normal operation.",
+            "description": "The control follows these values. The easiest way is to let Energy Hub calculate the surplus from the grid connection (step Electricity); no template sensors are needed then. Without a surplus the heating stays in normal operation.",
             "data": {
-                "ent_pv_surplus": "PV surplus",
-                "surplus_sign": "Sign of the sensor",
+                "surplus_source": "Where the PV surplus comes from",
+                "surplus_without_wallbox": "Leave out the wallbox",
+                "surplus_ignore": "Leave out further appliances",
+                "ent_pv_surplus": "Own sensor for the PV surplus",
+                "surplus_sign": "Sign of the own sensor",
                 "ent_forecast_today": "PV forecast for the rest of today",
                 "ent_forecast_tomorrow": "PV forecast for tomorrow",
             },
             "data_description": {
-                "ent_pv_surplus": "Power in W or kW that is currently left over, for example the grid export. Preferably the raw value; Energy Hub averages by itself (step Rules).",
+                "surplus_without_wallbox": "Only when calculating from the grid connection. On: while the car charges, its power still counts as surplus, the heat pump has priority. Off: the car has priority. Needs the power of the wallbox from the step Electricity.",
+                "surplus_ignore": "Only when calculating from the grid connection. Power sensors of appliances that should not take the surplus away from the heat pump, for example a bathroom heater that follows the surplus itself. Heat pump and battery do not belong here, Energy Hub already accounts for them.",
+                "ent_pv_surplus": "Only with \"Own sensor\". Power in W or kW that is currently left over, for example the grid export. Preferably the raw value; Energy Hub averages by itself (step Rules).",
                 "ent_forecast_today": "Energy in kWh or Wh, for example from Solcast or Forecast.Solar. Needed for lowering.",
                 "ent_forecast_tomorrow": "Counts for lowering before midnight when the lowering window spans midnight (for example 21:00–10:00).",
             },
@@ -494,6 +511,7 @@ EN = {
     "menu_title": "Configure Energy Hub",
     "errors": {
         "thresholds": "The threshold to stop must be below the threshold to raise.",
+        "grid_required": "Set the power at the grid connection in the step Electricity first.",
         "entity_required": "This actuator needs an entity.",
     },
     "abort": {"single_instance_allowed": "Energy Hub is already set up."},
@@ -508,6 +526,12 @@ EN = {
             "options": {
                 "discharge_positive": "Positive means discharging",
                 "charge_positive": "Positive means charging",
+            }
+        },
+        "surplus_source": {
+            "options": {
+                "grid": "Calculate from the grid connection (step Electricity)",
+                "sensor": "Own sensor",
             }
         },
         "surplus_sign": {
