@@ -289,6 +289,8 @@ class Message:
     issue: bool
     key: str | None = None
     end: bool = False
+    # Seite, die ein Tipp auf die Meldung öffnet (nur Companion-App)
+    url: str | None = None
 
 
 def _recent(memo: dict[str, Any], now: datetime, daily: bool) -> bool:

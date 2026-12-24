@@ -201,11 +201,14 @@
         "description": "Energy Hub meldet Auffälligkeiten an der Wärmepumpe und Fehler der Regelung, auf Wunsch auch jeden Eingriff. Jede Auffälligkeit kommt einmal und einmal mit „wieder in Ordnung“, dieselbe höchstens alle 6 Stunden. Im Logbuch des Panels stehen sie auch ohne Dienst. Nach dem Speichern kommt eine Testnachricht.",
         "data": {
           "notify_service": "Benachrichtigungsdienst",
-          "notify_level": "Umfang"
+          "notify_level": "Umfang",
+          "briefing_enabled": "Morgenbriefing schicken",
+          "briefing_time": "Morgenbriefing um"
         },
         "data_description": {
           "notify_service": "Ein Dienst aus notify, etwa notify.mobile_app_dein_handy für die Companion-App. Leer = keine Benachrichtigung.",
-          "notify_level": "„Alles“ eignet sich zum Prüfen der Regelung, besonders im Probebetrieb: Dann kommt jeder Eintrag des Logbuchs aufs Handy."
+          "notify_level": "„Alles“ eignet sich zum Prüfen der Regelung, besonders im Probebetrieb: Dann kommt jeder Eintrag des Logbuchs aufs Handy.",
+          "briefing_enabled": "Einmal am Tag: Sonne der nächsten Tage, Ziel für heute, Rat zur Wäsche und Stromverbrauch. Braucht die PV-Prognose im Schritt Photovoltaik."
         }
       }
     },
@@ -434,11 +437,14 @@
         "description": "Energy Hub meldet Auffälligkeiten an der Wärmepumpe und Fehler der Regelung, auf Wunsch auch jeden Eingriff. Jede Auffälligkeit kommt einmal und einmal mit „wieder in Ordnung“, dieselbe höchstens alle 6 Stunden. Im Logbuch des Panels stehen sie auch ohne Dienst. Nach dem Speichern kommt eine Testnachricht.",
         "data": {
           "notify_service": "Benachrichtigungsdienst",
-          "notify_level": "Umfang"
+          "notify_level": "Umfang",
+          "briefing_enabled": "Morgenbriefing schicken",
+          "briefing_time": "Morgenbriefing um"
         },
         "data_description": {
           "notify_service": "Ein Dienst aus notify, etwa notify.mobile_app_dein_handy für die Companion-App. Leer = keine Benachrichtigung.",
-          "notify_level": "„Alles“ eignet sich zum Prüfen der Regelung, besonders im Probebetrieb: Dann kommt jeder Eintrag des Logbuchs aufs Handy."
+          "notify_level": "„Alles“ eignet sich zum Prüfen der Regelung, besonders im Probebetrieb: Dann kommt jeder Eintrag des Logbuchs aufs Handy.",
+          "briefing_enabled": "Einmal am Tag: Sonne der nächsten Tage, Ziel für heute, Rat zur Wäsche und Stromverbrauch. Braucht die PV-Prognose im Schritt Photovoltaik."
         }
       }
     },
@@ -504,6 +510,9 @@
     "sensor": {
       "wallbox_grid": {
         "name": "Netzwert für go-e"
+      },
+      "briefing": {
+        "name": "Morgenbriefing"
       },
       "mode": {
         "name": "Regelzustand",

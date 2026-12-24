@@ -47,6 +47,7 @@ from .alerts import (
     track_runs,
     wanted,
 )
+from .briefing_control import BriefingControl
 from .logic import (
     is_hot_water,
     lock_values,
@@ -251,6 +252,7 @@ class Controller:
         self._outbox: list[Message] = []
         self._started_at: datetime | None = None
         self.priority = PriorityControl(self)
+        self.briefing = BriefingControl(self)
         self.log_rev = 0
 
     # ------------------------------------------------------------------ Zugriff
@@ -351,6 +353,9 @@ class Controller:
             "notify_memory": {},
             "notify_setup": None,
             "automation_since": None,
+            # Morgenbriefing: Tag der letzten Meldung, vorhergesagter Ertrag von gestern und heute (kWh)
+            "briefing_sent": None,
+            "briefing_predicted": {},
             **stored,
         }
         if self._data["mode"] not in c.MODES:
@@ -373,6 +378,11 @@ class Controller:
             )
             self._unsubs.append(
                 async_track_time_interval(self.hass, self.priority.async_send, timedelta(seconds=SEND_SECONDS))
+            )
+            # Nach der ersten Auswertung, damit Ladestand und Prognose da sind
+            self._unsubs.append(async_call_later(self.hass, 60, self.briefing.async_tick))
+            self._unsubs.append(
+                async_track_time_interval(self.hass, self.briefing.async_tick, timedelta(minutes=1))
             )
 
         self._unsubs.append(async_at_started(self.hass, _begin))
@@ -1254,6 +1264,12 @@ class Controller:
                 "Benachrichtigung eingerichtet", f"Energy Hub meldet hier ab jetzt {what}.", issue=True
             ))
 
+    async def async_send(self, message: Message) -> None:
+        """Eine Meldung sofort verschicken, unabhängig von der nächsten Auswertung."""
+        async with self._lock:
+            self._outbox.append(message)
+            await self._send_outbox()
+
     async def _send_outbox(self) -> None:
         """Verschickt, was beim Umfang gewünscht ist. Fehler stehen im Protokoll von HA."""
         messages, self._outbox = self._outbox, []
@@ -1270,6 +1286,9 @@ class Controller:
                 extra = {"group": c.DOMAIN}
                 if message.key:
                     extra["tag"] = tag(message.key)
+                if message.url:
+                    # Android liest clickAction, iOS url
+                    extra["clickAction"] = extra["url"] = message.url
                 data["data"] = extra
             try:
                 await self.hass.services.async_call("notify", service, data, blocking=False)
@@ -1456,6 +1475,7 @@ class Controller:
                 "fireplace": self._aux.get("fireplace"),
             },
             "priority": self.priority.snapshot(),
+            "briefing": self.briefing.snapshot(),
             "log_rev": self.log_rev,
         }
         if with_log:

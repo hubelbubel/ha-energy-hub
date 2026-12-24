@@ -182,6 +182,8 @@ FIELDS: dict[str, list[tuple[str, Any, bool]]] = {
     STEP_NOTIFY: [
         (c.CONF_NOTIFY_SERVICE, None, False),
         (c.CONF_NOTIFY_LEVEL, _select(LEVELS, "notify_level"), True),
+        (c.CONF_BRIEFING_ENABLED, selector.BooleanSelector(), True),
+        (c.CONF_BRIEFING_TIME, selector.TimeSelector(), True),
     ],
 }
 

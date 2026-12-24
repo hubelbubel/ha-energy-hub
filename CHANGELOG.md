@@ -2,6 +2,14 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.4.0 – 2026-12-24
+
+- Neu: das Morgenbriefing. Jeden Morgen um 7 Uhr kommt eine Meldung aufs Handy: wie viel Sonne heute und die nächsten Tage bringen, was heute das Ziel ist, ob sich Waschen heute lohnt oder Warten besser ist und wie weit Dach und Akku reichen. Ein Tipp darauf öffnet das Panel.
+- Uhrzeit ändern oder abschalten: Konfigurieren → Benachrichtigung. Ohne Benachrichtigungsdienst kommt keine Meldung.
+- Die Übersicht zeigt das Briefing den ganzen Tag, mit bis zu sieben Tagen Vorschau, dem besten Zeitfenster je Tag und dem Stromverbrauch der letzten Woche im Vergleich zur Woche davor.
+- Es nutzt die Prognose, die im Schritt Photovoltaik hinterlegt ist. Integrationen, die auch das Energie-Dashboard versorgen (etwa Helios Forecast, Solcast oder Forecast.Solar), liefern sie stundenweise für alle Tage; neue Sensoren sind nicht nötig.
+- Neuer Sensor „Morgenbriefing“ mit dem Ziel für heute, die Sätze und Tage stehen als Attribute darin.
+
 ## 1.3.0 – 2026-12-24
 
 - Die Karte „Energy Hub: Wärme“ zeigt jetzt dasselbe plastische Bild der Anlage wie das Panel der Dimplex-Wärmepumpe: Außengerät, Warmwasser, Kamin mit Feuer, Speicher und Heizkörper mit fließenden Leitungen. Der Bereich Wärme im Panel zeigt es ebenso.

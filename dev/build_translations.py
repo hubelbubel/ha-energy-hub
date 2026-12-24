@@ -215,10 +215,13 @@ DE = {
             "data": {
                 "notify_service": "Benachrichtigungsdienst",
                 "notify_level": "Umfang",
+                "briefing_enabled": "Morgenbriefing schicken",
+                "briefing_time": "Morgenbriefing um",
             },
             "data_description": {
                 "notify_service": "Ein Dienst aus notify, etwa notify.mobile_app_dein_handy für die Companion-App. Leer = keine Benachrichtigung.",
                 "notify_level": "„Alles“ eignet sich zum Prüfen der Regelung, besonders im Probebetrieb: Dann kommt jeder Eintrag des Logbuchs aufs Handy.",
+                "briefing_enabled": "Einmal am Tag: Sonne der nächsten Tage, Ziel für heute, Rat zur Wäsche und Stromverbrauch. Braucht die PV-Prognose im Schritt Photovoltaik.",
             },
         },
     },
@@ -275,6 +278,7 @@ DE = {
         "binary_sensor": {"problem": {"name": "Problem"}},
         "sensor": {
             "wallbox_grid": {"name": "Netzwert für go-e"},
+            "briefing": {"name": "Morgenbriefing"},
             "mode": {
                 "name": "Regelzustand",
                 "state": {"normal": "Normalbetrieb", "boost": "Angehoben", "strong": "Stark angehoben", "setback": "Abgesenkt"},
@@ -515,10 +519,13 @@ EN = {
             "data": {
                 "notify_service": "Notification service",
                 "notify_level": "Scope",
+                "briefing_enabled": "Send morning briefing",
+                "briefing_time": "Morning briefing at",
             },
             "data_description": {
                 "notify_service": "A service from notify, for example notify.mobile_app_your_phone for the companion app. Empty = no notifications.",
                 "notify_level": "\u201cEverything\u201d helps to check the control, especially in trial mode: every log entry is sent to the phone.",
+                "briefing_enabled": "Once a day: sun of the next days, goal for today, advice for the laundry and electricity use. The texts are in German. Needs the PV forecast in the step Photovoltaics.",
             },
         },
     },
@@ -575,6 +582,7 @@ EN = {
         "binary_sensor": {"problem": {"name": "Problem"}},
         "sensor": {
             "wallbox_grid": {"name": "Grid value for go-e"},
+            "briefing": {"name": "Morning briefing"},
             "mode": {
                 "name": "Control state",
                 "state": {"normal": "Normal operation", "boost": "Raised", "strong": "Raised strongly", "setback": "Lowered"},

@@ -14,6 +14,8 @@ Home-Assistant-Integration „Energy Hub“ (Domain `energy_hub`, per HACS insta
 custom_components/energy_hub/
   logic.py          Entscheidung aus Messwerten + Einstellungen – rein, ohne HA-Importe
   alerts.py         Auffälligkeiten und Benachrichtigungen (Prüfungen, Wiederholsperre) – rein, ohne HA-Importe
+  briefing.py       Morgenbriefing: Vorschau, Ziel, Wäsche, Verbrauch, alle Sätze – rein, ohne HA-Importe
+  briefing_control.py  Prognose (energy-Schnittstelle der Prognose-Integration) und Statistik holen, morgens senden
   controller.py     liest Messwerte, ruft logic auf, stellt die Wärmepumpe, führt nach, schreibt das Logbuch
   priority.py       Prioritätenliste: was für wen übrig ist, Schalten, Werte für den go-e – rein, ohne HA-Importe
   priority_control.py  dieselbe Liste an HA: Messwerte, schalten, melden, alle 5 s an den go-e senden (mqtt.publish)
@@ -34,7 +36,7 @@ docs/                       Screenshots für die README
 
 ## Regeln für Änderungen
 
-- **`logic.py`, `alerts.py` und `priority.py` bleiben frei von Home-Assistant-Importen**, damit sie ohne HA testbar sind. Der Kontakt zu HA gehört in `controller.py` und `websocket_api.py`.
+- **`logic.py`, `alerts.py`, `priority.py` und `briefing.py` bleiben frei von Home-Assistant-Importen**, damit sie ohne HA testbar sind. Der Kontakt zu HA gehört in `controller.py` und `websocket_api.py`.
 - **Die Texte für Einrichtung und Optionen stehen in `dev/build_translations.py`.** Nach jeder Änderung dort `python3 dev/build_translations.py` ausführen und beide erzeugten JSON-Dateien mit committen.
 - **Panel:** Rechenfunktionen werden als `export function …` aus `energy-hub-panel.js` exportiert und in `tests/*.mjs` direkt getestet. Neue Rechnungen gehören in solche reinen Funktionen, nicht in die Darstellung. Design „Anthrazit & Gold“: Tokens `--ds-*` (Abschrift aus `ha-mova-vacuum-card/frontend/src/design.ts`, gemeinsam ändern), Attribut `hell`, Reiter `TABS` unten als `.nav`, gezeigter Tag im Kopf. Keine externen Bibliotheken und kein Bundler.
 - **Die Version steht an vier Stellen:** `const.py` (`VERSION`), `manifest.json`, `dev/preview.html` und README („Stand“). Bei einer neuen Version alle vier ändern. `VERSION` dient auch als Cache-Buster für die Panel-URL. Jede neue Version bekommt im selben Commit einen Abschnitt in `CHANGELOG.md` („## 0.5.3 – Datum“, darunter Punkte für Nutzer, deutsch, ohne Interna); ein Test prüft das. Nach dem Push auf `main` legt die CI zur Version in `manifest.json` ein Release an (Tag ohne „v“, etwa `0.5.3`) und nimmt diesen Abschnitt als Text, den Home Assistant beim Update anzeigt. Nur Releases bietet der Marketplace als Update an.

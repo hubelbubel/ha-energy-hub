@@ -7,7 +7,7 @@ from .alerts import LEVEL_ISSUES
 from .logic import MODE_BOOST, MODE_NORMAL, MODE_SETBACK, MODE_STRONG
 
 DOMAIN = "energy_hub"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 TITLE = "Energy Hub"
 
 PANEL_URL_PATH = "energy-hub"
@@ -164,6 +164,9 @@ CONF_SETBACK_MIN_DHW = "setback_min_dhw_c"
 CONF_NOTIFY_SERVICE = "notify_service"
 # Umfang: nur Auffälligkeiten und Fehler oder dazu jeder Eintrag im Logbuch
 CONF_NOTIFY_LEVEL = "notify_level"
+# Morgenbriefing an denselben Dienst, einmal am Tag
+CONF_BRIEFING_ENABLED = "briefing_enabled"
+CONF_BRIEFING_TIME = "briefing_time"
 
 # --- Stellgröße ------------------------------------------------------------
 CONF_ACTUATOR = "actuator"
@@ -265,6 +268,8 @@ DEFAULTS: dict[str, object] = {
     CONF_SHIFT_STRONG_K: 4,
     CONF_SHIFT_SETBACK_K: 2,
     CONF_NOTIFY_LEVEL: LEVEL_ISSUES,
+    CONF_BRIEFING_ENABLED: True,
+    CONF_BRIEFING_TIME: "07:00:00",
 }
 
 # Felder, die leer bleiben dürfen (leer = Bedingung bzw. Anzeige entfällt)

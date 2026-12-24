@@ -59,5 +59,12 @@ def _regler(hass: HomeAssistant, ctrl: Controller) -> dict[str, Any]:
             "eingerichtet": bool(service),
             "dienst_vorhanden": bool(service) and hass.services.has_service("notify", service),
         },
+        "briefing": {
+            "quelle_prognose": ctrl.briefing.source,
+            "fehler": ctrl.briefing.error,
+            "zuletzt_gesendet": ctrl._data.get("briefing_sent"),
+            # Wie viele Stundenwerte je Zähler da sind; 0 heißt: keine Langzeitstatistik
+            "stundenwerte": {name: len(werte) for name, werte in ctrl.briefing.series.items()},
+        },
         "sonne": sun and {"zustand": sun.state, "steigt": sun.attributes.get("rising")},
     }

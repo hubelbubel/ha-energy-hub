@@ -201,11 +201,14 @@
         "description": "Energy Hub reports anomalies at the heat pump and errors of the control, optionally every action as well. Each anomaly is sent once and once more with “back to normal”, the same one at most every 6 hours. They are listed in the panel log even without a service. After saving, a test message is sent.",
         "data": {
           "notify_service": "Notification service",
-          "notify_level": "Scope"
+          "notify_level": "Scope",
+          "briefing_enabled": "Send morning briefing",
+          "briefing_time": "Morning briefing at"
         },
         "data_description": {
           "notify_service": "A service from notify, for example notify.mobile_app_your_phone for the companion app. Empty = no notifications.",
-          "notify_level": "“Everything” helps to check the control, especially in trial mode: every log entry is sent to the phone."
+          "notify_level": "“Everything” helps to check the control, especially in trial mode: every log entry is sent to the phone.",
+          "briefing_enabled": "Once a day: sun of the next days, goal for today, advice for the laundry and electricity use. The texts are in German. Needs the PV forecast in the step Photovoltaics."
         }
       }
     },
@@ -434,11 +437,14 @@
         "description": "Energy Hub reports anomalies at the heat pump and errors of the control, optionally every action as well. Each anomaly is sent once and once more with “back to normal”, the same one at most every 6 hours. They are listed in the panel log even without a service. After saving, a test message is sent.",
         "data": {
           "notify_service": "Notification service",
-          "notify_level": "Scope"
+          "notify_level": "Scope",
+          "briefing_enabled": "Send morning briefing",
+          "briefing_time": "Morning briefing at"
         },
         "data_description": {
           "notify_service": "A service from notify, for example notify.mobile_app_your_phone for the companion app. Empty = no notifications.",
-          "notify_level": "“Everything” helps to check the control, especially in trial mode: every log entry is sent to the phone."
+          "notify_level": "“Everything” helps to check the control, especially in trial mode: every log entry is sent to the phone.",
+          "briefing_enabled": "Once a day: sun of the next days, goal for today, advice for the laundry and electricity use. The texts are in German. Needs the PV forecast in the step Photovoltaics."
         }
       }
     },
@@ -504,6 +510,9 @@
     "sensor": {
       "wallbox_grid": {
         "name": "Grid value for go-e"
+      },
+      "briefing": {
+        "name": "Morning briefing"
       },
       "mode": {
         "name": "Control state",

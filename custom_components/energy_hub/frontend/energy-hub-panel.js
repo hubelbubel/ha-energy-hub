@@ -1239,6 +1239,25 @@ export function entityOptions(states, type, current) {
   return out.sort((a, b) => a.name.localeCompare(b.name, "de"));
 }
 
+/* ------------------------------------------------------------ Morgenbriefing */
+
+/** Uhrzeiten eines Zeitfensters: „11–14 Uhr“. Mitternacht am Ende ist 24. */
+export function windowText(from, to) {
+  if (!from || !to) return "";
+  return `${new Date(from).getHours()}–${new Date(to).getHours() || 24} Uhr`;
+}
+
+const RATING_TEXT = { mehrere: "reicht für mehrere Geräte", eine: "reicht für ein großes Gerät", wenig: "zu wenig übrig" };
+
+/** Zeilen der Tagesvorschau: Name, kWh, Balken (Anteil am sonnigsten Tag), Zeitfenster und Einstufung. */
+export function briefingDays(days) {
+  const max = Math.max(1, ...(days || []).map((d) => d.pv_kwh));
+  return (days || []).map((d) => ({
+    name: d.name, kwh: fmtKwh(d.pv_kwh), share: Math.max(0, d.pv_kwh / max), rating: d.rating,
+    when: windowText(d.from, d.to), text: RATING_TEXT[d.rating] ?? "",
+  }));
+}
+
 /* ------------------------------------------------------------- Photovoltaik */
 /* ------------------------------------------------------------------ Reiter */
 
@@ -1549,6 +1568,23 @@ dialog .form label small { color: var(--ink-2); font-size: 13px; font-weight: 40
   .prio li { grid-template-columns: 34px minmax(0, 1fr) auto; }
   .prio .acts { grid-column: 2 / -1; }
 }
+
+/* ---- Morgenbriefing ---- */
+.brief { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px 40px; align-items: start; }
+.brief .goal { margin: 0 0 4px; font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
+.brief dl { margin: 14px 0 0; }
+.brief dl > div { padding: 10px 0; border-top: 1px solid var(--rule); }
+.brief dt { color: var(--ink-2); font-size: 13px; }
+.brief dd { margin: 2px 0 0; max-width: 52ch; }
+.brief ol { list-style: none; margin: 0; padding: 0; }
+.brief li { display: grid; grid-template-columns: 92px minmax(0, 1fr) 72px; align-items: center; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.brief li:first-child { border-top: 0; }
+.brief li b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.brief li small { grid-column: 2 / -1; color: var(--ink-2); font-size: 12px; }
+.brief .sunbar { height: 12px; border-radius: var(--ds-pill); background: var(--surface-2); }
+.brief .sunbar i { display: block; height: 100%; min-width: 3px; border-radius: var(--ds-pill); background: var(--c-pv); }
+.brief li.wenig .sunbar i { opacity: 0.45; }
+@media (max-width: 900px) { .brief { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- Export ---- */
 dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 22px 24px 20px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--ds-shadow); }
@@ -1920,7 +1956,32 @@ class EnergyHubPanel extends HTMLElement {
     this._renderLog(false);
     this._renderLive();
     this._renderPriority();
+    this._renderBriefing();
     this._renderDay();
+  }
+
+  /** Briefing für heute und die nächsten Tage; an einem früheren Tag ausgeblendet. */
+  _renderBriefing() {
+    const $ = this.$;
+    const b = this._snap.briefing;
+    $.oBriefSec.hidden = !b || this._day !== null;
+    const key = JSON.stringify(b ?? null);
+    if (!b || key === this._briefKey) return;
+    this._briefKey = key;
+    if (b.error) {
+      $.oBrief.replaceChildren(h("p", { class: "empty" }, b.error));
+      return;
+    }
+    const rows = [["Wäsche", b.wash], ["So kommst du heute rum", b.outlook],
+      ["Stromverbrauch", [b.yesterday, b.trend].filter(Boolean).join(" ")]].filter(([, text]) => text);
+    $.oBrief.replaceChildren(h("div", { class: "brief" },
+      h("div", {},
+        h("p", { class: "goal" }, b.goal), h("p", { class: "reason" }, b.goal_text),
+        h("dl", {}, rows.map(([name, text]) => h("div", {}, h("dt", {}, name), h("dd", {}, text))))),
+      h("ol", { "aria-label": "Sonne der nächsten Tage" }, briefingDays(b.days).map((d) =>
+        h("li", { class: d.rating }, h("span", {}, d.name),
+          h("div", { class: "sunbar" }, h("i", { style: `width:${(d.share * 100).toFixed(1)}%` })), h("b", {}, d.kwh),
+          h("small", {}, d.when ? `${d.when}, ${d.text}` : "kaum Sonne"))))));
   }
 
   /** Kamin und Speicher aus den aktuellen Zuständen: Temperaturen, brennt, bereit, liefert. */
@@ -2180,6 +2241,7 @@ class EnergyHubPanel extends HTMLElement {
   _renderDay() {
     const $ = this.$;
     if (!$?.dayBar) return;
+    if ($.oBriefSec) $.oBriefSec.hidden = !this._snap?.briefing || this._day !== null;
     const now = Date.now();
     const key = `${this._day}|${midnightOf(now)}|${this._firstDay}`;
     if (key === this._dayKey) return;
@@ -2317,12 +2379,15 @@ class EnergyHubPanel extends HTMLElement {
     $.oFacts = h("dl", { class: "facts" });
     $.oHours = h("div", { class: "plots" });
     $.oFind = h("div", {});
+    $.oBrief = h("div", {});
+    $.oBriefSec = h("section", { hidden: true }, h("h2", {}, "Briefing"), $.oBrief);
     $.oBalHead = h("h2", {}, "Strom heute: woher er kam, wohin er ging");
     $.oHoursHead = h("h2", {}, "Heute, Stunde für Stunde");
     return h("main", { hidden: true },
       h("section", { class: "lage" },
         h("div", {}, $.oHeadline, $.oNow, $.oSub, $.oNote),
         ($.oBalWrap = h("div", { class: "by-day" }, $.oBalHead, $.oBalance))),
+      $.oBriefSec,
       ($.oFactsSec = h("section", { class: "by-day" }, $.oFacts)),
       ($.oHoursSec = h("section", { class: "sheet by-day" },
         h("div", { class: "sheet-head" }, $.oHoursHead), $.oHours)),

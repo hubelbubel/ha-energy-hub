@@ -574,3 +574,17 @@ test("Anlagenbild: Abschrift stimmt mit der Quelle in ha-integration-vorlage üb
   const [, summe, inhalt] = text.match(/\/\* >>> gemeinsam: anlage\.js (\w+) \*\/\n([\s\S]*?)\/\* <<< gemeinsam: anlage\.js \*\//);
   assert.equal(createHash("sha256").update(inhalt).digest("hex").slice(0, 12), summe, "nur in gemeinsam/anlage.js ändern, dann dev/gemeinsam.py");
 });
+
+test("briefingDays: Balken im Verhältnis zum sonnigsten Tag, Zeitfenster in Ortszeit", () => {
+  const days = m.briefingDays([
+    { name: "Heute", pv_kwh: 4, rating: "wenig", from: "2026-12-24T11:00:00+01:00", to: "2026-12-24T14:00:00+01:00" },
+    { name: "Morgen", pv_kwh: 8, rating: "eine", from: null, to: null },
+  ]);
+  assert.deepEqual(days.map((d) => d.share), [0.5, 1]);
+  assert.equal(days[0].when, "11–14 Uhr");
+  assert.equal(days[0].kwh, "4,0 kWh");
+  assert.equal(days[1].when, "");
+  assert.match(days[1].text, /ein großes Gerät/);
+  assert.deepEqual(m.briefingDays(undefined), []);
+  assert.equal(m.windowText("2026-12-24T22:00:00+01:00", "2026-12-25T00:00:00+01:00"), "22–24 Uhr");
+});
