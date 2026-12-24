@@ -5,16 +5,16 @@
  * Bereiche (schwebende Leiste unten, direkt per ?tab=overview|power|heat):
  *   Übersicht – der Tag in einem Satz, Strombilanz, Verbrauch je Stunde nach Herkunft, Auswertung der Woche
  *   Strom     – Bilanz jetzt, Kennwerte von heute, Verlauf von Netz, Batterie und Verbrauchern, Rangliste
- *   Wärme     – PV-Überschuss für die Wärmepumpe: Lage, Anlagenschema, Verlauf, Logbuch und Regeln, Export
+ *   Wärme     – PV-Überschuss für die Wärmepumpe: Lage, Anlagenbild, Verlauf, Logbuch und Regeln, Export
  * Paneele, Wechselrichter und PV-Auswertung zeigt seit 1.0 die Integration „Solar“.
  * Oben im Kopf der gezeigte Tag: Tageswerte und Verläufe folgen ihm, Live-Werte bleiben live.
  */
 
-// Anlagenschema und Karte fürs Dashboard. Mit derselben Adresse (samt ?v=…) wie die Datei, die
+// Anlagenbild und Karte fürs Dashboard. Mit derselben Adresse (samt ?v=…) wie die Datei, die
 // Home Assistant auf jeder Seite lädt, damit es das Modul nur einmal gibt.
 const card = await import(new URL(`./energy-hub-card.js${new URL(import.meta.url).search}`, import.meta.url).href);
-const { HEATPUMP_KEYS, PALETTE_CSS, SCHEMA_CSS, buildSchema, renderSchema, liveAux, isGap } = card;
-export const { matcher } = card;
+const { HEATPUMP_KEYS, SZENE_CSS, buildScene, renderScene, liveAux, isGap } = card;
+export const { matcher, TOKENS } = card;
 
 const DOMAIN = "energy_hub";
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -1267,28 +1267,6 @@ export function tabFromQuery(search) {
 
 /* ------------------------------------------------------------------ Stile */
 
-/** Tokens von „Anthrazit & Gold“ (Abschrift aus MOVA Cockpit, design.ts), dunkel und hell. */
-export const TOKENS = `
-:host {
-  --ds-bg: #151412; --ds-surface: #1f1e1b; --ds-surface-2: #2a2925; --ds-surface-3: #353430;
-  --ds-line: rgba(255, 248, 235, 0.08); --ds-glass: rgba(42, 41, 37, 0.72);
-  --ds-text: #f5f2eb; --ds-text-2: #bdb7ab; --ds-text-3: #8d887e;
-  --ds-gold: #edc96e; --ds-gold-soft: rgba(237, 201, 110, 0.16); --ds-gold-text: #edc96e; --ds-on-gold: #1d1b16;
-  --ds-ok: #7cc59a; --ds-warn: #e9a95a; --ds-error: #e8735f; --ds-info: #8bb8dc;
-  --ds-radius-l: 24px; --ds-radius-m: 16px; --ds-radius-s: 12px; --ds-pill: 999px; --ds-gap: 12px;
-  --ds-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); --ds-blur: blur(18px) saturate(140%);
-  --ds-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-:host([hell]) {
-  --ds-bg: #f3efe6; --ds-surface: #fffdf8; --ds-surface-2: #ece6da; --ds-surface-3: #e0d9cb;
-  --ds-line: rgba(40, 34, 20, 0.1); --ds-glass: rgba(255, 253, 248, 0.78);
-  --ds-text: #1f1d19; --ds-text-2: #5c574d; --ds-text-3: #7a7468;
-  --ds-gold: #e2b54d; --ds-gold-soft: rgba(201, 150, 40, 0.16); --ds-gold-text: #8a6410; --ds-on-gold: #1f1d19;
-  --ds-ok: #2f8a57; --ds-warn: #b86a12; --ds-error: #c2412d; --ds-info: #2f6f9f;
-  --ds-shadow: 0 6px 20px rgba(60, 45, 15, 0.12);
-}
-`;
-
 /** Bausteine von Home Assistant (Menüknopf, Dialoge) auf die Tokens. */
 const HA_BRIDGE = `
 :host {
@@ -1300,7 +1278,6 @@ const HA_BRIDGE = `
 `;
 
 const STYLE = `
-${PALETTE_CSS}
 ${TOKENS}
 ${HA_BRIDGE}
 :host {
@@ -1459,8 +1436,8 @@ th:first-child, td:first-child { text-align: left; }
 }
 select { min-height: 34px; padding: 0 10px; border: 1px solid var(--rule); border-radius: var(--ds-pill); background: var(--surface-2); font-size: 13px; }
 
-/* ---- Anlagenschema ---- */
-${SCHEMA_CSS}
+/* ---- Anlagenbild ---- */
+${SZENE_CSS}
 @media (prefers-reduced-motion: reduce) {
   .switch, .switch::after { transition: none; }
 }
@@ -1605,11 +1582,6 @@ dialog input[type="radio"] { width: 18px; height: 18px; margin: 2px 0 0; accent-
   .facts > div { padding: 12px 14px; }
   .facts dd { font-size: 19px; }
   .day-label { min-width: 5.5em; }
-}
-@media (max-width: 520px) {
-  .schema text { font-size: 17px; }
-  .schema .cap { font-size: 16px; }
-  .schema .val { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .by-day, .nav button { transition: none; } }
 `;
@@ -1766,8 +1738,7 @@ class EnergyHubPanel extends HTMLElement {
     }, DURATIONS.map((d) => h("option", { value: d.minutes ?? "", selected: d.minutes === 120 }, d.label)));
     $.endOverride = h("button", { class: "plain", hidden: true, onclick: () => this._call("clear_override") }, "Handbetrieb beenden");
 
-    this._schema = buildSchema();
-    $.schema = this._schema.svg;
+    this._scene = buildScene();
     $.facts = h("dl", { class: "facts" });
 
     $.ranges = h("div", { class: "seg", role: "group", "aria-label": "Zeitraum" },
@@ -1841,7 +1812,7 @@ class EnergyHubPanel extends HTMLElement {
                 h("div", { class: "ctl" }, seg,
                   h("span", { class: "for" }, h("span", { class: "switch-text" }, "für"), $.duration),
                   $.endOverride)))),
-          $.schema),
+          this._scene.el),
         h("section", {}, $.facts),
         h("section", { class: "sheet by-day" },
           h("div", { class: "sheet-head" }, h("h2", {}, "Verlauf"), $.ranges, $.tableBtn),
@@ -1923,7 +1894,7 @@ class EnergyHubPanel extends HTMLElement {
         $.nohpLink);
     }
     $.silent.hidden = !hasHp || !this._heatPumpSilent();
-    $.schema.toggleAttribute("hidden", !hasHp); // SVG kennt die Eigenschaft hidden nicht
+    this._scene.el.hidden = !hasHp;
     $.dry.hidden = !st.dry_run || !hasHp;
     $.nopv.hidden = hasSurplus(snap);
     if (st.last_error) {
@@ -1941,8 +1912,8 @@ class EnergyHubPanel extends HTMLElement {
     $.modes.strong.hidden = !snap.settings.strong_enabled && st.override?.mode !== "strong";
     $.endOverride.hidden = !st.override;
 
-    // Anlagenschema mit Kamin und Speicher
-    renderSchema(this._schema, snap, this._hass);
+    // Anlagenbild mit Kamin und Speicher
+    if (hasHp) renderScene(this._scene, snap, this._hass);
 
     this._renderFacts();
     this._renderRules();

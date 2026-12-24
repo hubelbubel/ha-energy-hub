@@ -31,7 +31,7 @@
              ?ohneverlauf=netz  (Sensor hat einen Wert, aber keinen Verlauf, etwa vom Recorder ausgeschlossen)
              ?seit=40  (seit wie vielen Tagen es Statistik gibt; Verlauf und 5-Minuten-Werte reichen wie im Recorder 10 Tage zurück)
              ?karte=1  (statt des Panels die Karte fürs Dashboard, schmal und breit nebeneinander)
-  Klicks auf Werte im Anlagenschema stehen als „MORE-INFO <Entität>“ in der Konsole.
+  Klicks auf Werte im Anlagenbild stehen als „MORE-INFO <Entität>“ in der Konsole.
 -->
 <script type="module">
   import "../custom_components/energy_hub/frontend/energy-hub-panel.js";
@@ -220,7 +220,7 @@
     [ent.ent_pv_surplus]: st(strong ? 1150 : 2140, "W"), [ent.ent_forecast_today]: st(11.8, "kWh"),
     [ent.ent_forecast_tomorrow]: st(19.4, "kWh"),
     [ent.ent_storage]: st(fireNow ? 58.4 : 36.2, "°C"), [ent.ent_lock]: st(fireNow ? "Regenerativ" : "Keine"),
-    [ent.ent_fireplace]: st(fireNow ? 246 : 28, "°C"), [ent.ent_fireplace_status]: st(fireNow ? "Heizbetrieb" : "Standby"),
+    [ent.ent_fireplace]: st(fireNow ? 246 : 28, "°C"), [ent.ent_fireplace_status]: st(fireNow ? "Falling" : "Standby"),
   };
   for (const id of [...Object.values(pw).filter(Boolean), ...consumers]) {
     const value = nowSim[id].at(-1);
@@ -297,7 +297,7 @@
   const surplusNow = scene === "empty" ? null : night ? -20 : strong ? 1150 : 2140;
   const wpNow = strong ? 2650 : running ? 1840 : 40;
   const snapshot = {
-    version: "1.2.1",
+    version: "1.3.0",
     surplus_parts: scene === "empty" ? [] : [{ id: ent.ent_pv_surplus, sign: 1 }],
     export_extra: scene === "empty" ? [] : extra,
     consumers: scene === "empty" ? [] : consumers,

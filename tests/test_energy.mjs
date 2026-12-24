@@ -3,6 +3,8 @@ process.env.TZ = "Europe/Berlin";
 globalThis.HTMLElement = class {};
 globalThis.customElements = { get: () => undefined, define: () => {} };
 
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -532,4 +534,43 @@ test("entityOptions: passende Entitäten nach Namen, die gewählte bleibt", () =
 
 test("entryTitle: Einträge der Prioritätenliste tragen ihren eigenen Titel", () => {
   assert.equal(m.entryTitle({ kind: "load_on", title: "Bad eingeschaltet" }), "Bad eingeschaltet");
+});
+
+test("sceneData: Werte des Hubs fürs Anlagenbild, Feuer nach Status, sonst nach der Schwelle", () => {
+  const snap = {
+    entities: { ent_compressor: "b.v", ent_status: "s.st", ent_flow: "s.vl", ent_return: "s.rl", ent_return_target: "s.soll", ent_dhw: "s.ww",
+      ent_storage: "s.sp", ent_lock: "s.lock", ent_fireplace: "s.kamin", ent_fireplace_status: "s.ks", ent_power_el: "s.el" },
+    settings: { storage_ready_delta_k: 5, storage_ready_c: 45, fireplace_on_c: 80, lock_regen_value: "regenerative" },
+  };
+  const states = { "b.v": { state: "on" }, "s.st": { state: "hot_water" }, "s.vl": { state: "36.4" }, "s.rl": { state: "31.2" }, "s.soll": { state: "33" },
+    "s.ww": { state: "unavailable" }, "s.sp": { state: "40" }, "s.lock": { state: "none" }, "s.kamin": { state: "184" }, "s.ks": { state: "Glowing" },
+    "s.el": { state: "1.84", attributes: { unit_of_measurement: "kW" } } };
+  const hass = { states, formatEntityState: () => "Warmwasser" };
+  const d = card.sceneData(snap, hass);
+  assert.deepEqual([d.art, d.running, d.dhw, d.heating, d.regen], ["laeuft", true, true, false, false]);
+  assert.deepEqual([d.fire, d.fireText, d.stoveLoads, d.storeState], ["glut", "Glut", true, "bereit"]);
+  assert.deepEqual([d.wpPower, d.wpHeat, d.wpStatus, d.spread, d.dhwTemp, d.outdoor], ["Strom 1,8 kW", null, "Warmwasser", "5,2 K", "–", null]);
+  // Kaminsteuerung nicht erreichbar: die Schwelle „Kamin gilt als an ab“ entscheidet
+  states["s.ks"] = { state: "unavailable" };
+  assert.equal(card.sceneData(snap, hass).fire, "mittel");
+  states["s.kamin"] = { state: "79" };
+  assert.equal(card.sceneData(snap, hass).fire, "aus");
+  states["s.st"] = { state: "Abtauen" };
+  assert.equal(card.sceneData(snap, hass).art, "abtauen");
+});
+
+test("Anlagenbild: nicht Hinterlegtes fehlt, ohne leere Beschriftungen", () => {
+  const snap = { entities: { ent_flow: "s.vl" }, settings: { fireplace_on_c: 80 } };
+  const d = card.sceneData(snap, { states: { "s.vl": { state: "30" } } });
+  const bild = card.anlageSzene(d);
+  for (const teil of ["Warmwasser", "Kamin", "Speicher", "Außenluft", "Rücklauf", "Verdichter", "null", "undefined", "NaN"]) assert.ok(!bild.includes(teil), teil);
+  assert.match(bild, /30,0 °C/);
+  assert.equal(card.linkEntity(snap, "flow_temperature"), "s.vl");
+  assert.equal(card.linkEntity(snap, "store_state"), null);
+});
+
+test("Anlagenbild: Abschrift stimmt mit der Quelle in ha-integration-vorlage überein", () => {
+  const text = readFileSync(new URL("../custom_components/energy_hub/frontend/energy-hub-card.js", import.meta.url), "utf8");
+  const [, summe, inhalt] = text.match(/\/\* >>> gemeinsam: anlage\.js (\w+) \*\/\n([\s\S]*?)\/\* <<< gemeinsam: anlage\.js \*\//);
+  assert.equal(createHash("sha256").update(inhalt).digest("hex").slice(0, 12), summe, "nur in gemeinsam/anlage.js ändern, dann dev/gemeinsam.py");
 });

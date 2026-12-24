@@ -249,7 +249,7 @@ with sync_playwright() as p:
     if got != want:
         problems.append(f"vorrang: Befehle {got}")
     page.close()
-    # Karte fürs Dashboard und Klick auf Werte im Schema: Panel und Karte öffnen den Dialog der Entität
+    # Karte fürs Dashboard und Klick auf Werte im Anlagenbild: Panel und Karte öffnen den Dialog der Entität
     for name, w, h, query, host in (
         ("karte-desktop-light", 1360, 900, "?karte=1&mode=boost&theme=light", "energy-hub-heat-card"),
         ("karte-desktop-dark", 1360, 900, "?karte=1&mode=boost&theme=dark", "energy-hub-heat-card"),
@@ -267,8 +267,8 @@ with sync_playwright() as p:
         page.wait_for_timeout(700)
         page.screenshot(path=str(OUT / f"{name}.png"), full_page=True)
         if "empty" not in name:
-            page.locator(f"{host} .schema .hit[aria-label^='Vorlauf']").first.click()
-            page.locator(f"{host} .schema .hit[aria-label^='Speicher, Zustand']").first.focus()
+            page.locator(f"{host} .szene [aria-label^='Vorlauf']").first.click()
+            page.locator(f"{host} .szene [aria-label^='Speicher, Zustand']").first.focus()
             page.keyboard.press("Enter")
             page.wait_for_timeout(100)
             if opened != ["sensor.wp_vorlauftemperatur", "sensor.wp_sperre"]:

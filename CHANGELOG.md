@@ -2,6 +2,13 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.3.0 – 2026-12-24
+
+- Die Karte „Energy Hub: Wärme“ zeigt jetzt dasselbe plastische Bild der Anlage wie das Panel der Dimplex-Wärmepumpe: Außengerät, Warmwasser, Kamin mit Feuer, Speicher und Heizkörper mit fließenden Leitungen. Der Bereich Wärme im Panel zeigt es ebenso.
+- Neu im Bild: Wärmeleistung, Strom, Spreizung, Heizstab und Abtauen, soweit die Sensoren hinterlegt sind. Nicht hinterlegte Teile fehlen im Bild.
+- Die Karte hat das Design „Anthrazit & Gold“, hell und dunkel wie Home Assistant.
+- Eingebundene Karten bleiben, wie sie sind, es ist nichts umzustellen. Ein Klick auf einen Wert öffnet weiter seinen Verlauf.
+
 ## 1.2.1 – 2026-12-22
 
 - „Stark anheben (zweite Stufe)“ ist bei neuen Einrichtungen aus. Bei Dimplex fordert diese Stufe („Dunkelgrün“) laut Dimplex-Wiki auch die Flanschheizung und den Tauchheizkörper an, und die brauchen für dieselbe Wärme viel mehr Strom.

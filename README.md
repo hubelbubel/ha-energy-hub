@@ -119,7 +119,7 @@ Die Aussagen zur Wärme erscheinen nur, wenn mindestens ein Sensor der Wärmepum
 
 ## Stand
 
-Version 1.2.1. Die Regellogik und die Abläufe im Regler sind durch 108 automatische Tests abgedeckt, die Prioritätenliste und die Wallbox durch 140, darunter der Vergleich mit der früheren go-e-Automation, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, die Exporte durch 16 und die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage, Logbuch, Anlagenschema, Reiter, Ablesung, Überschuss und Vorrang durch 42 weitere. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers, die Benachrichtigungen, die Prioritätenliste und das Senden an den go-e sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chromium geprüft, einschließlich Erstellen und Herunterladen beider Exporte, der Reiterleiste mit `?tab=` und dem gezeigten Tag bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App ist das neue Design nicht geprüft. Die Karte fürs Dashboard ist nur in der Vorschau mit Beispieldaten geprüft, einschließlich Klick und Tastatur auf die Werte; ob sie im Karten-Dialog von Home Assistant erscheint und der Dialog mit dem Verlauf aufgeht, ist nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
+Version 1.3.0. Die Regellogik und die Abläufe im Regler sind durch 108 automatische Tests abgedeckt, die Prioritätenliste und die Wallbox durch 140, darunter der Vergleich mit der früheren go-e-Automation, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, die Exporte durch 16 und die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage, Logbuch, Anlagenbild, Reiter, Ablesung, Überschuss und Vorrang durch 45 weitere. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers, die Benachrichtigungen, die Prioritätenliste und das Senden an den go-e sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chromium geprüft, einschließlich Erstellen und Herunterladen beider Exporte, der Reiterleiste mit `?tab=` und dem gezeigten Tag bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App ist das neue Design nicht geprüft. Die Karte fürs Dashboard ist nur in der Vorschau mit Beispieldaten geprüft, einschließlich Klick und Tastatur auf die Werte; ob sie im Karten-Dialog von Home Assistant erscheint und der Dialog mit dem Verlauf aufgeht, ist nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
 
 ## Strom der Wärmepumpe: gemessen oder gerechnet
 
@@ -148,7 +148,7 @@ Die Integration [Dimplex Wärmepumpe](https://github.com/hubelbubel/ha-dimplex-w
 
 ## Wärme: was der Bereich macht
 
-- **Lage:** ein Satz, was die Heizung gerade tut und warum, daneben ein Anlagenschema mit Außen-, Vorlauf-, Rücklauf- und Warmwassertemperatur. Ein Klick auf einen Wert öffnet den Dialog von Home Assistant mit Verlauf und Informationen der Entität. Das Schema gibt es auch als Karte fürs Dashboard (siehe unten).
+- **Lage:** ein Satz, was die Heizung gerade tut und warum, daneben ein plastisches Bild der Anlage mit Außen-, Vorlauf-, Rücklauf- und Warmwassertemperatur, Wärmeleistung und Strom. Ein Klick auf einen Wert öffnet den Dialog von Home Assistant mit Verlauf und Informationen der Entität. Das Bild gibt es auch als Karte fürs Dashboard (siehe unten).
 - **Kennwerte:** PV-Überschuss (gemittelt, nie unter 0 W; Netzbezug zählt als 0), für die Wärmepumpe übrig (nie unter 0 W), Überschuss ohne Akku (darf negativ sein: so viel liefern Akku oder Netz), Prognose für den Rest des Tages und für morgen, Stromaufnahme der Wärmepumpe (0 W, solange der Verdichter steht). Heizleistung, Leistungs- und Arbeitszahl zeigt die Integration der Wärmepumpe, etwa „Dimplex Wärmepumpe“. Dazu für den gezeigten Tag, woher der Strom der Wärmepumpe kam (vom Dach, aus dem Akku, aus dem Netz) und wie viel davon beim Anheben vom Dach kam; gerechnet wie in der Auswertung.
 - **Verlauf:** Überschuss, für die Wärmepumpe übrig (gepunktet) und mit hinterlegtem Akku ohne Akku (gestrichelt), dazu die Schwellen; Temperaturen und Eingriffe (stark angehoben als höherer, kräftigerer Balken) auf einer gemeinsamen Zeitachse (24 Stunden, 48 Stunden, 7 Tage), mit Ablesung und Tabellenansicht. Am Handy zeigt ein Tipp die Werte, und sie bleiben stehen; waagrecht wischen verschiebt die Ablesung, ein zweiter Tipp schließt sie. Mit der Maus reicht Überfahren. Hat ein Sensor keinen Wert, bleibt die Linie leer; nur der Akku zählt dann als 0 W, wie in der Regelung.
 - **Regelung:** hebt an, wenn genug eigener Strom für die Wärmepumpe übrig ist, in zwei Stufen, und senkt im Absenkfenster ab, morgens oder über Nacht, wenn die Prognose später Sonne verspricht.
@@ -352,11 +352,11 @@ Für Anlagen mit wasserführendem Kamin und einem Speicher, aus dem sich die Hei
 | Sperre der Wärmepumpe | erkennt, wann der Speicher liefert | `sensor.wp_sperre` mit dem Wert „Regenerativ“ |
 | Temperatur am Kamin | Anzeige, „brennt“ | Abgastemperatur einer Spartherm S-Thermatik NEO über [esphome-thermatik](https://github.com/vk496/esphome-thermatik) |
 | Kamin gilt als an ab | Schwelle für „brennt“ | 80 °C |
-| Status des Kamins | Text im Schema | Sensor „Status“ aus demselben Package |
+| Status des Kamins | Text und Größe des Feuers im Bild | Sensor „Status“ aus demselben Package |
 
 Im Panel erscheint dann:
 
-- im Anlagenschema eine zweite Reihe mit Kamin und Speicher; die Leitungen färben sich, wenn der Kamin brennt und wenn der Speicher liefert
+- im Anlagenbild Kamin und Speicher; das Feuer brennt je nach Zustand größer oder kleiner, die Leitungen fließen, wenn der Kamin brennt und wenn der Speicher liefert
 - bei den Kennwerten Speicher- und Kamintemperatur sowie „Wärme aus dem Speicher heute“ mit Anzahl, Dauer und der Anzahl der letzten sieben Tage; an einem früheren Tag nur Anzahl und Dauer dieses Tages
 - im Verlauf die Speichertemperatur mit der mitlaufenden Bereit-Schwelle (gestrichelt) und drei Balkenzeilen: Kamin brennt, Speicher bereit, Speicher liefert
 
@@ -427,7 +427,7 @@ Zu beachten:
 
 ## Karte fürs Dashboard
 
-Das Anlagenschema aus dem Bereich Wärme gibt es als Karte fürs Dashboard, mit denselben Werten und Farben, hell und dunkel, mit laufendem Lüfter und Pulsen in den Leitungen, solange der Verdichter läuft, sowie Kamin und Speicher, wenn hinterlegt. Ein Klick (oder Enter) auf einen Wert öffnet den Dialog von Home Assistant mit Verlauf und Informationen der Entität, im Panel genauso.
+Das Anlagenbild aus dem Bereich Wärme gibt es als Karte fürs Dashboard, hell und dunkel. Es ist dieselbe Grafik wie im Panel der Integration [Dimplex Wärmepumpe](https://github.com/hubelbubel/ha-dimplex-wpm): Der Lüfter dreht und die Leitungen fließen, solange der Verdichter läuft, Warmwasser, Kamin und Speicher erscheinen, wenn sie hinterlegt sind. Ein Klick (oder Enter) auf einen Wert öffnet den Dialog von Home Assistant mit Verlauf und Informationen der Entität, im Panel genauso.
 
 Hinzufügen: Dashboard bearbeiten → Karte hinzufügen → „Energy Hub: Wärme“. Oder im YAML-Editor:
 
@@ -437,19 +437,21 @@ title: Wärme        # optional; leer lassen ("") für keine Überschrift
 show_link: true     # optional; Verweis „Energy Hub“ oben rechts öffnet das Panel
 ```
 
-Die Karte wird mit der Integration geladen, eine Ressource unter „Dashboards → Ressourcen“ braucht es nicht. Direkt nach Installation oder Update die Seite im Browser bzw. in der App einmal neu laden. Ist keine Wärmepumpe hinterlegt, zeigt die Karte einen Hinweis statt des Schemas.
+Die Karte wird mit der Integration geladen, eine Ressource unter „Dashboards → Ressourcen“ braucht es nicht. Direkt nach Installation oder Update die Seite im Browser bzw. in der App einmal neu laden. Ist keine Wärmepumpe hinterlegt, zeigt die Karte einen Hinweis statt des Bildes.
 
 Welche Entität ein Klick öffnet:
 
 | Klick auf | Entität |
 |---|---|
 | Außentemperatur | Außentemperatur |
-| Außengerät, „Verdichter läuft/steht“ | Verdichter läuft |
+| Außengerät, „Verdichter an/aus“ | Verdichter läuft |
+| „Wärme …“, „Strom …“ | Wärmeleistung, elektrische Leistung |
 | Zeile darunter | Status |
+| „Heizstab an“ | Heizstab |
 | Warmwasser, „Soll …“ | Warmwassertemperatur, Warmwasser-Soll |
-| Vorlauf, Rücklauf, „Rücklauf, Soll …“ | Vorlauf-, Rücklauf-, Rücklauf-Solltemperatur |
-| Kamin, Zustand darunter | Kamintemperatur, Kaminstatus (sonst Kamintemperatur) |
-| Speicher, Zustand darunter | Speichertemperatur, Sperre (sonst Speichertemperatur) |
+| Vorlauf (auch der Heizkörper), Rücklauf, „Soll Rücklauf …“ | Vorlauf-, Rücklauf-, Rücklauf-Solltemperatur |
+| Kaminofen, Zustand darunter | Kamintemperatur, Kaminstatus (sonst Kamintemperatur) |
+| Speicher, Zustand darin | Speichertemperatur, Sperre (sonst Speichertemperatur) |
 
 ## Entitäten und Dienste
 
