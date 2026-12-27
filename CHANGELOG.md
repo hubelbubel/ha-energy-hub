@@ -2,6 +2,10 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.5.1 – 2026-12-27
+
+- Behoben: In der iPhone-App verschwand die Tagesauswahl beim Scrollen hinter der Statusleiste. Der Kopf mit Tagesauswahl, Export, Menü und Einstellungen bleibt jetzt darunter stehen.
+
 ## 1.5.0 – 2026-12-27
 
 - Das Morgenbriefing kommt als Grafik: In der Meldung steht nur noch das Wichtigste. Gedrückt halten zeigt das Bild mit der Sonne heute, dem besten Zeitfenster zum Waschen, dem Tagesverlauf, den nächsten Tagen, dem Anteil an eigenem Strom und der Entwicklung des Verbrauchs.

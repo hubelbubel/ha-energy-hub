@@ -603,3 +603,14 @@ test("wantsBriefing: nur der Link aus der Benachrichtigung", () => {
   assert.equal(m.wantsBriefing("?tab=overview&briefing=1"), true);
   assert.equal(m.wantsBriefing("?tab=overview"), false);
 });
+
+test("Kopf: reicht unter die Statusleiste, Tagesauswahl bleibt beim Scrollen darunter", () => {
+  const css = readFileSync(new URL("../custom_components/energy_hub/frontend/energy-hub-panel.js", import.meta.url), "utf8");
+  const kopf = css.match(/^\.bar \{[^}]*\}/m)[0];
+  assert.match(kopf, /--oben: var\(--safe-area-inset-top, 0px\)/);
+  assert.match(kopf, /margin-top: calc\(-1 \* var\(--oben\)\)/);
+  // jede Regel, die den Innenabstand des Kopfes setzt, muss den Rand mitnehmen
+  const abstaende = [...css.matchAll(/^\s*\.bar \{[^}]*padding: ([^;]*);/gm)].map((t) => t[1]);
+  assert.equal(abstaende.length, 2);
+  for (const a of abstaende) assert.match(a, /var\(--oben\)/);
+});
