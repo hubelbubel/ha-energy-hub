@@ -2,6 +2,14 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.5.0 – 2026-12-27
+
+- Das Morgenbriefing kommt als Grafik: In der Meldung steht nur noch das Wichtigste. Gedrückt halten zeigt das Bild mit der Sonne heute, dem besten Zeitfenster zum Waschen, dem Tagesverlauf, den nächsten Tagen, dem Anteil an eigenem Strom und der Entwicklung des Verbrauchs.
+- Gold heißt: Es reicht für ein großes Gerät. Grau heißt: Es ist zu wenig übrig.
+- Ein Tipp auf die Meldung führt direkt zum Morgenbriefing in der Übersicht, auch wenn das Panel schon offen ist.
+- Die Übersicht zeigt dieselbe Grafik. Die ausführlichen Sätze stehen darunter unter „Ausführlicher Text“.
+- Dienste ohne Bild (alles außer der Companion-App) bekommen weiter den ausführlichen Text.
+
 ## 1.4.0 – 2026-12-24
 
 - Neu: das Morgenbriefing. Jeden Morgen um 7 Uhr kommt eine Meldung aufs Handy: wie viel Sonne heute und die nächsten Tage bringen, was heute das Ziel ist, ob sich Waschen heute lohnt oder Warten besser ist und wie weit Dach und Akku reichen. Ein Tipp darauf öffnet das Panel.

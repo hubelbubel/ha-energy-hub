@@ -37,6 +37,8 @@ SUN_DONE_KWH = 0.2
 TREND_MIN_DAYS = 5
 TREND_SAME = 0.05
 TREND_TEMP_K = 1.0
+# Ab diesem Ertrag je Stunde gehört eine Stunde zum hellen Teil des Tages in der Grafik
+CHART_MIN_KWH = 0.02
 # Ein Tag zählt nur mit so vielen gemessenen Stunden (Zeitumstellung: 23)
 FULL_DAY_H = 22
 
@@ -383,28 +385,48 @@ def outlook_text(day: Day, load: Load, battery: Battery | None, empty_at: dateti
     return " ".join(parts)
 
 
-def trend_text(used: Sequence[Used], today: date) -> str:
-    """Verbrauch der letzten sieben Tage gegen die sieben davor, mit der Außentemperatur."""
+@dataclass(frozen=True)
+class Trend:
+    """Verbrauch je Tag in den letzten sieben Tagen; change und warmer gegen die sieben davor."""
+
+    kwh: float
+    change: float | None = None
+    warmer: float | None = None
+
+
+def trend(used: Sequence[Used], today: date) -> Trend | None:
+    """Vergleicht zwei Wochen; None, solange zu wenige volle Tage da sind."""
     def week(first: int) -> list[Used]:
         return [u for u in used if first <= (today - u.day).days < first + 7]
 
     last, before = week(1), week(8)
     if len(last) < TREND_MIN_DAYS:
-        return ""
+        return None
     now = fmean(u.kwh for u in last)
-    text = f"In den letzten 7 Tagen waren es im Schnitt {kwh(now)} am Tag"
     old = fmean(u.kwh for u in before) if before else 0.0
     if len(before) < TREND_MIN_DAYS or old <= 0:
-        return text + "."
-    change = now / old - 1
-    if abs(change) < TREND_SAME:
-        return text + ", etwa so viel wie in der Woche davor."
-    text += f", {abs(change) * 100:.0f} % {'mehr' if change > 0 else 'weniger'} als in der Woche davor."
+        return Trend(now)
     temps = [[u.outdoor_c for u in part if u.outdoor_c is not None] for part in (last, before)]
+    warmer = None
     if all(len(part) >= TREND_MIN_DAYS for part in temps):
         diff = fmean(temps[0]) - fmean(temps[1])
-        if abs(diff) >= TREND_TEMP_K:
-            text += f" Draußen war es um {abs(diff):.0f} °C {'wärmer' if diff > 0 else 'kälter'}."
+        warmer = diff if abs(diff) >= TREND_TEMP_K else None
+    return Trend(now, now / old - 1, warmer)
+
+
+def trend_text(used: Sequence[Used], today: date) -> str:
+    """Verbrauch der letzten sieben Tage gegen die sieben davor, mit der Außentemperatur."""
+    found = trend(used, today)
+    if found is None:
+        return ""
+    text = f"In den letzten 7 Tagen waren es im Schnitt {kwh(found.kwh)} am Tag"
+    if found.change is None:
+        return text + "."
+    if abs(found.change) < TREND_SAME:
+        return text + ", etwa so viel wie in der Woche davor."
+    text += f", {abs(found.change) * 100:.0f} % {'mehr' if found.change > 0 else 'weniger'} als in der Woche davor."
+    if found.warmer is not None:
+        text += f" Draußen war es um {abs(found.warmer):.0f} °C {'wärmer' if found.warmer > 0 else 'kälter'}."
     return text
 
 
@@ -431,6 +453,88 @@ def sun_text(days: Sequence[Day], today: date) -> str:
     if more := days[2:5]:
         text += " Danach " + ", ".join(f"{WEEKDAYS[d.day.weekday()][:2]} {kwh(d.pv_kwh)[:-4]}" for d in more) + " kWh."
     return text
+
+
+# --------------------------------------------------------------------------- Grafik
+def _hours(window: Window) -> str:
+    return f"{window.start.hour}–{window.end.hour or 24} Uhr"
+
+
+def _washday(days: Sequence[Day]) -> Day | None:
+    """Der erste Tag, an dem es für eine Maschine reicht, so weit der Rat zur Wäsche schaut."""
+    return next((day for day in days[:1 + WASH_LOOKAHEAD] if _good(day) and day.window), None)
+
+
+def wash_badge(days: Sequence[Day], today: date) -> dict[str, Any]:
+    """Der Rat zur Wäsche in zwei kurzen Zeilen; good: heute reicht es."""
+    day = _washday(days)
+    if day is None or day.window is None:
+        return {"title": "Zum Waschen", "text": "zu wenig Sonne", "good": False}
+    if day.day == today:
+        return {"title": "Heute waschen", "text": _hours(day.window), "good": True}
+    name = _cap(day_name(day.day, today))
+    return {"title": "Waschen besser", "text": f"{name if name == 'Morgen' else name[:2]}, {_hours(day.window)}", "good": False}
+
+
+def next_day(days: Sequence[Day]) -> str:
+    """Die Tendenz für morgen mit Pfeil; ohne zweiten Tag leer."""
+    if len(days) < 2:
+        return ""
+    now, then = days[0].pv_kwh, days[1].pv_kwh
+    if abs(then - now) < max(0.5, 0.1 * now):
+        return f"morgen {kwh(then)} →"
+    return f"morgen {kwh(then)} ↗" if then > now else f"morgen {'nur ' if then < now / 2 else ''}{kwh(then)} ↘"
+
+
+def _battery_note(day: Day, battery: Battery | None, empty_at: datetime | None) -> str:
+    if battery is None or day.soc_max is None:
+        return "vom Dach"
+    if day.full_at:
+        return f"Akku voll gegen {day.full_at.hour or 24} Uhr"
+    if day.soc_max < battery.soc + 5:
+        return "Akku lädt heute kaum"
+    if empty_at and empty_at.date() == day.day:
+        return f"Akku bis etwa {empty_at.hour} Uhr"
+    return f"Akku lädt bis etwa {day.soc_max:.0f} %"
+
+
+def tiles(day: Day, load: Load, battery: Battery | None, empty_at: datetime | None, week: Trend | None) -> list[dict[str, Any]]:
+    """Kennzahlen unter der Grafik: eigener Strom und Verbrauch, soweit bekannt."""
+    out: list[dict[str, Any]] = []
+    if load.known and day.load_kwh > 0:
+        own = min(1.0, max(0.0, day.load_kwh - day.grid_kwh) / day.load_kwh)
+        out.append({"label": "Eigener Strom heute", "value": f"{own * 100:.0f} %", "share": round(own, 3),
+                    "notes": [_battery_note(day, battery, empty_at)]})
+    if week:
+        notes = [f"{kwh(week.kwh)} am Tag"]
+        if week.change is None:
+            value, notes = kwh(week.kwh), ["im Schnitt am Tag"]
+        elif abs(week.change) < TREND_SAME:
+            value = "→ wie zuvor"
+        else:
+            value = f"{'↗' if week.change > 0 else '↘'} {abs(week.change) * 100:.0f} % {'mehr' if week.change > 0 else 'weniger'}"
+            if week.warmer is not None:
+                notes.append(f"draußen {abs(week.warmer):.0f} °C {'wärmer' if week.warmer > 0 else 'kälter'}")
+        out.append({"label": "Verbrauch, 7 Tage", "value": value, "share": None, "notes": notes})
+    return out
+
+
+def chart_hours(forecast: Mapping[datetime, float], load: Load, day: Day, tz: Any) -> list[dict[str, Any]]:
+    """Heute je Stunde: Ertrag und Grundverbrauch, von der ersten bis zur letzten Stunde mit Sonne."""
+    sun: dict[int, float] = {}
+    for at, value in forecast.items():
+        local = at.astimezone(tz)
+        if local.date() == day.day:
+            sun[local.hour] = sun.get(local.hour, 0.0) + value
+    light = [hour for hour, value in sun.items() if value >= CHART_MIN_KWH]
+    if not light:
+        return []
+    window = day.window
+    first, end = (window.start.hour, window.end.hour or 24) if window else (0, 0)
+    return [
+        {"hour": hour, "pv_kwh": round(sun.get(hour, 0.0), 3), "base_kwh": round(load.base[hour], 3), "best": first <= hour < end}
+        for hour in range(min(light), max(light) + 1)
+    ]
 
 
 def build(
@@ -463,10 +567,19 @@ def build(
         "yesterday": yesterday_text(used, predicted_yesterday, today),
         "trend": trend_text(used, today),
         "load_known": load.known,
+        # Für die Grafik in Panel und Benachrichtigung
+        "chart": {
+            "next": next_day(days),
+            "wash": wash_badge(days, today),
+            "hours": chart_hours(forecast, load, days[0], now.tzinfo),
+            "tiles": tiles(days[0], load, battery, empty_at, trend(used, today)),
+        },
+        "push": push_line(days, today),
         "days": [
             {
                 "date": day.day.isoformat(),
                 "name": _cap(day_name(day.day, today)),
+                "short": WEEKDAYS[day.day.weekday()][:2],
                 "pv_kwh": round(day.pv_kwh, 2),
                 "rating": day.rating,
                 "from": day.window.start.isoformat() if day.window else None,
@@ -480,8 +593,24 @@ def build(
     }
 
 
+def push_line(days: Sequence[Day], today: date) -> str:
+    """Der eine Satz unter der Grafik in der Benachrichtigung."""
+    day = _washday(days)
+    if day is None or day.window is None:
+        return "Für große Geräte bleibt heute und in den nächsten Tagen zu wenig Sonne übrig."
+    if day.day != today:
+        return f"Große Geräte besser aufschieben: {_cap(on_day(day.day, today))} {_between(day.window)} reicht die Sonne."
+    what = "Große Geräte" if day.rating == RATING_MORE else "Ein großes Gerät"
+    return f"{what} {_between(day.window)} laufen lassen."
+
+
+def push_title(briefing: Mapping[str, Any]) -> str:
+    """Titel der Benachrichtigung in der Companion-App."""
+    return f"Heute {kwh(briefing['days'][0]['pv_kwh'])} Sonne"
+
+
 def push_text(briefing: Mapping[str, Any]) -> str:
-    """Text der Benachrichtigung am Morgen, das Wichtigste zuerst. Der Wochenvergleich steht nur im Panel."""
+    """Ausführlicher Text für Dienste ohne Bild (nicht Companion-App), das Wichtigste zuerst."""
     lines = [
         briefing["sun"],
         f"Ziel: {briefing['goal']}. {briefing['goal_text']}",

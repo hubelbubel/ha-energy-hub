@@ -16,6 +16,8 @@ custom_components/energy_hub/
   alerts.py         Auffälligkeiten und Benachrichtigungen (Prüfungen, Wiederholsperre) – rein, ohne HA-Importe
   briefing.py       Morgenbriefing: Vorschau, Ziel, Wäsche, Verbrauch, alle Sätze – rein, ohne HA-Importe
   briefing_control.py  Prognose (energy-Schnittstelle der Prognose-Integration) und Statistik holen, morgens senden
+  briefing_picture.py  Bild für die Benachrichtigung (Pillow aus HA, Schrift in fonts/), gleiche Aufteilung wie _renderBriefing im Panel, gemeinsam ändern
+  briefing_view.py  liefert das Bild, nur mit Anmeldung
   controller.py     liest Messwerte, ruft logic auf, stellt die Wärmepumpe, führt nach, schreibt das Logbuch
   priority.py       Prioritätenliste: was für wen übrig ist, Schalten, Werte für den go-e – rein, ohne HA-Importe
   priority_control.py  dieselbe Liste an HA: Messwerte, schalten, melden, alle 5 s an den go-e senden (mqtt.publish)

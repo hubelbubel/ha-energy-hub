@@ -63,6 +63,7 @@ def _regler(hass: HomeAssistant, ctrl: Controller) -> dict[str, Any]:
             "quelle_prognose": ctrl.briefing.source,
             "fehler": ctrl.briefing.error,
             "zuletzt_gesendet": ctrl._data.get("briefing_sent"),
+            "bild": {"bytes": len(ctrl.briefing.picture or b""), "fehler": ctrl.briefing.picture_error},
             # Wie viele Stundenwerte je Zähler da sind; 0 heißt: keine Langzeitstatistik
             "stundenwerte": {name: len(werte) for name, werte in ctrl.briefing.series.items()},
         },

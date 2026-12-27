@@ -98,6 +98,9 @@ class HomeAssistant:
         self.bus = Bus()
         self.data: dict = {}
 
+    async def async_add_executor_job(self, target, *args):
+        return target(*args)
+
 
 class ConfigEntry:
     def __init__(self, options) -> None:

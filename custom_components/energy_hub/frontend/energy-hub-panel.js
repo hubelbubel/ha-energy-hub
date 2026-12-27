@@ -1247,13 +1247,30 @@ export function windowText(from, to) {
   return `${new Date(from).getHours()}–${new Date(to).getHours() || 24} Uhr`;
 }
 
+/** Führt ein Tipp auf die Benachrichtigung hierher (?briefing=1)? */
+export const wantsBriefing = (search) => new URLSearchParams(search || "").get("briefing") === "1";
+
+/** Balken „Tagesverlauf“: Höhen in Prozent, Grundverbrauch als Linie; ab 13 Stunden nur jede zweite beschriftet. */
+export function briefingHours(hours) {
+  const top = Math.max(0.01, ...(hours || []).map((x) => Math.max(x.pv_kwh, x.base_kwh)));
+  const every = (hours || []).length > 12 ? 2 : 1;
+  return (hours || []).map((x, i) => ({
+    label: i % every === 0 ? String(x.hour) : "", best: x.best,
+    height: (x.pv_kwh / top) * 100, base: (x.base_kwh / top) * 100,
+    title: `${x.hour}–${x.hour + 1} Uhr: ${nf1.format(x.pv_kwh)} kWh Sonne, ${nf1.format(x.base_kwh)} kWh Grundverbrauch`,
+  }));
+}
+
+const WASHER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="3" y="1.5" width="18" height="21" rx="4"/><circle cx="12" cy="14" r="5"/></svg>';
+const washer = () => { const i = h("i", { class: "washer" }); i.innerHTML = WASHER; return i; };
+
 const RATING_TEXT = { mehrere: "reicht für mehrere Geräte", eine: "reicht für ein großes Gerät", wenig: "zu wenig übrig" };
 
 /** Zeilen der Tagesvorschau: Name, kWh, Balken (Anteil am sonnigsten Tag), Zeitfenster und Einstufung. */
 export function briefingDays(days) {
   const max = Math.max(1, ...(days || []).map((d) => d.pv_kwh));
   return (days || []).map((d) => ({
-    name: d.name, kwh: fmtKwh(d.pv_kwh), share: Math.max(0, d.pv_kwh / max), rating: d.rating,
+    name: d.name, short: d.name === "Heute" ? d.name : d.short, value: nf1.format(d.pv_kwh), kwh: fmtKwh(d.pv_kwh), share: Math.max(0, d.pv_kwh / max), rating: d.rating,
     when: windowText(d.from, d.to), text: RATING_TEXT[d.rating] ?? "",
   }));
 }
@@ -1570,21 +1587,51 @@ dialog .form label small { color: var(--ink-2); font-size: 13px; font-weight: 40
 }
 
 /* ---- Morgenbriefing ---- */
-.brief { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px 40px; align-items: start; }
-.brief .goal { margin: 0 0 4px; font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
-.brief dl { margin: 14px 0 0; }
-.brief dl > div { padding: 10px 0; border-top: 1px solid var(--rule); }
+.brief-sec { scroll-margin-top: calc(var(--header-height, 56px) + 12px); }
+.brief { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 40px; }
+.brief > details { grid-column: 1 / -1; }
+.brief span, .brief small { color: var(--ink-2); font-size: 13px; font-weight: 500; }
+.brief ol { list-style: none; display: flex; margin: 0; padding: 0; }
+.brief li { flex: 1; min-width: 0; text-align: center; }
+.brief li span { display: block; min-height: 18px; margin-top: 5px; font-size: 12px; }
+.brief .b-chart:only-of-type { grid-column: 1 / -1; }
+.brief h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 10px; }
+.washer svg { display: block; width: 100%; }
+.b-top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.b-sun { margin: 0; font-size: 46px; line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; }
+.b-sun small { font-size: 19px; font-weight: 600; letter-spacing: 0; }
+.b-wash { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--ds-radius-m); background: var(--surface-2); }
+.b-wash .washer { flex: none; width: 21px; }
+.b-wash p { margin: 0; font-size: 13px; line-height: 1.3; font-weight: 500; }
+.b-wash b { display: block; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.b-wash.good { background: var(--ds-gold); color: var(--ds-on-gold); }
+.b-legend::before { content: ""; display: inline-block; width: 20px; margin-right: 6px; vertical-align: middle; border-top: 2px dashed var(--ink); }
+.b-hours div { position: relative; display: flex; align-items: flex-end; height: 100px; padding: 6px 12% 0; }
+.b-hours i { flex: 1; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--c-pv); opacity: 0.5; }
+.b-hours.good .best i { opacity: 1; }
+.b-hours .best div { background: var(--ds-gold-soft); }
+.b-hours li.best span { color: var(--ink); font-weight: 700; }
+.b-hours li:not(.best) + .best div { border-top-left-radius: 8px; }
+.b-hours li.best:not(:has(+ .best)) div { border-top-right-radius: 8px; }
+.b-hours u { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--ink); }
+.b-days div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 112px; }
+.b-days .washer { width: 15px; margin-bottom: 2px; color: var(--ds-gold-text); }
+.b-days b { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.b-days div > i:last-child { width: 26px; min-height: 2px; margin-top: 4px; border-radius: 4px 4px 0 0; background: var(--c-pv); }
+.b-days .wenig div > i:last-child { background: var(--ink-3); opacity: 0.7; }
+.b-days li:first-child span { color: var(--ink); font-weight: 700; }
+.b-tiles { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.b-tiles > div { min-width: 0; padding: 12px 13px; border-radius: 14px; background: var(--surface-2); }
+.b-tiles span { display: block; font-size: 12px; }
+.b-tiles b { display: block; margin: 1px 0 2px; font-size: clamp(17px, 5vw, 20px); font-weight: 700; white-space: nowrap; }
+.b-share { height: 8px; margin: 6px 0; border-radius: var(--ds-pill); background: var(--ds-surface-3); }
+.b-share i { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: var(--c-pv); }
+.brief summary { padding: 12px 0 0; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 14px; font-weight: 600; cursor: pointer; }
+.brief dl { margin: 8px 0 0; }
+.brief dl > div { padding: 8px 0; }
 .brief dt { color: var(--ink-2); font-size: 13px; }
-.brief dd { margin: 2px 0 0; max-width: 52ch; }
-.brief ol { list-style: none; margin: 0; padding: 0; }
-.brief li { display: grid; grid-template-columns: 92px minmax(0, 1fr) 72px; align-items: center; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
-.brief li:first-child { border-top: 0; }
-.brief li b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-.brief li small { grid-column: 2 / -1; color: var(--ink-2); font-size: 12px; }
-.brief .sunbar { height: 12px; border-radius: var(--ds-pill); background: var(--surface-2); }
-.brief .sunbar i { display: block; height: 100%; min-width: 3px; border-radius: var(--ds-pill); background: var(--c-pv); }
-.brief li.wenig .sunbar i { opacity: 0.45; }
-@media (max-width: 900px) { .brief { grid-template-columns: minmax(0, 1fr); } }
+.brief dd { margin: 2px 0 0; max-width: 62ch; }
+@media (max-width: 700px) { .brief { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- Export ---- */
 dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 22px 24px 20px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--ds-shadow); }
@@ -1665,14 +1712,20 @@ class EnergyHubPanel extends HTMLElement {
       }
       if (this._tab === "overview" && Date.now() - (this._analysisAt || 0) > 30 * 60000) this._loadAnalysis();
     }, 5 * 60000);
+    // Ist das Panel schon offen, meldet Home Assistant die neue Adresse nur über das Fenster
+    this._onLocation ??= () => this._openBriefing();
+    for (const type of ["location-changed", "popstate"]) window.addEventListener(type, this._onLocation);
+    this._openBriefing();
     if (this._hass) this._subscribe();
   }
 
   disconnectedCallback() {
+    for (const type of ["location-changed", "popstate"]) window.removeEventListener(type, this._onLocation);
     clearInterval(this._clock);
     clearInterval(this._refresh);
     this._resize?.disconnect();
     this._resize2?.disconnect();
+    this._resize3?.disconnect();
     if (this._unsub) this._unsub.then((unsub) => unsub()).catch(() => {});
     this._unsub = null;
   }
@@ -1880,6 +1933,10 @@ class EnergyHubPanel extends HTMLElement {
     }
     this._renderDay();
     this._showTab($.panes[tab] ? tab : "overview");
+    this._resize3 = new ResizeObserver(() => this._seekBriefing());
+    this._resize3.observe($.panes.overview);
+    for (const type of ["pointerdown", "wheel"]) root.addEventListener(type, () => { this._briefUntil = 0; }, { passive: true });
+    this._openBriefing();
   }
 
   /* ---------------------------------------------------------- Zustände */
@@ -1972,16 +2029,58 @@ class EnergyHubPanel extends HTMLElement {
       $.oBrief.replaceChildren(h("p", { class: "empty" }, b.error));
       return;
     }
-    const rows = [["Wäsche", b.wash], ["So kommst du heute rum", b.outlook],
+    const { chart } = b;
+    const days = briefingDays(b.days);
+    const hours = briefingHours(chart.hours);
+    const good = b.days[0].rating !== "wenig";
+    const rows = [["Ziel für heute", `${b.goal}. ${b.goal_text}`], ["Wäsche", b.wash], ["So kommst du heute rum", b.outlook],
       ["Stromverbrauch", [b.yesterday, b.trend].filter(Boolean).join(" ")]].filter(([, text]) => text);
+    const open = Boolean($.oBrief.querySelector("details")?.open);
     $.oBrief.replaceChildren(h("div", { class: "brief" },
-      h("div", {},
-        h("p", { class: "goal" }, b.goal), h("p", { class: "reason" }, b.goal_text),
-        h("dl", {}, rows.map(([name, text]) => h("div", {}, h("dt", {}, name), h("dd", {}, text))))),
-      h("ol", { "aria-label": "Sonne der nächsten Tage" }, briefingDays(b.days).map((d) =>
-        h("li", { class: d.rating }, h("span", {}, d.name),
-          h("div", { class: "sunbar" }, h("i", { style: `width:${(d.share * 100).toFixed(1)}%` })), h("b", {}, d.kwh),
-          h("small", {}, d.when ? `${d.when}, ${d.text}` : "kaum Sonne"))))));
+      h("div", { class: "b-top" },
+        h("div", {}, h("span", {}, "Sonne heute"),
+          h("p", { class: "b-sun" }, days[0].value, h("small", {}, " kWh")), h("span", {}, chart.next)),
+        h("div", { class: `b-wash${chart.wash.good ? " good" : ""}` }, washer(),
+          h("p", {}, chart.wash.title, h("b", {}, chart.wash.text)))),
+      hours.length > 0 && h("div", { class: "b-chart" },
+        h("h3", {}, "Tagesverlauf", h("small", { class: "b-legend" }, "Grundverbrauch")),
+        h("ol", { class: `b-hours${good ? " good" : ""}`, "aria-label": "Sonne heute je Stunde" }, hours.map((x) =>
+          h("li", { class: x.best ? "best" : null, title: x.title, "aria-label": x.title },
+            h("div", {}, h("i", { style: `height:${x.height.toFixed(1)}%` }), h("u", { style: `bottom:${x.base.toFixed(1)}%` })),
+            h("span", {}, x.label))))),
+      h("div", { class: "b-chart" },
+        h("h3", {}, "Nächste Tage", h("small", {}, "kWh am Tag")),
+        h("ol", { class: "b-days", "aria-label": "Sonne der nächsten Tage" }, days.map((d) => {
+          const title = `${d.name}: ${d.kwh}, ${d.when ? `${d.when} ${d.text}` : "kaum Sonne"}`;
+          return h("li", { class: d.rating, title, "aria-label": title },
+            h("div", {}, d.rating !== "wenig" && washer(), h("b", {}, d.value), h("i", { style: `height:${(d.share * 70).toFixed(1)}px` })),
+            h("span", {}, d.short));
+        }))),
+      chart.tiles.length > 0 && h("div", { class: "b-tiles" }, chart.tiles.map((x) => h("div", {},
+        h("span", {}, x.label), h("b", {}, x.value),
+        x.share !== null && h("div", { class: "b-share" }, h("i", { style: `width:${(x.share * 100).toFixed(1)}%` })),
+        x.notes.map((note) => h("span", {}, note))))),
+      h("details", { open }, h("summary", {}, "Ausführlicher Text"),
+        h("dl", {}, rows.map(([name, text]) => h("div", {}, h("dt", {}, name), h("dd", {}, text)))))));
+  }
+
+  /** Nach einem Tipp auf die Benachrichtigung: Übersicht von heute, das Briefing oben im Bild. */
+  _openBriefing() {
+    if (!this._built || !wantsBriefing(location.search)) return;
+    // Merkmal entfernen, sonst spränge jeder spätere Wechsel wieder hierher
+    const url = new URL(location.href);
+    url.searchParams.delete("briefing");
+    history.replaceState(history.state, "", url);
+    this._setDay(null);
+    this._showTab("overview");
+    // Was darüber steht, lädt noch nach: kurz nachführen, bis jemand selbst scrollt
+    this._briefUntil = Date.now() + 5000;
+    this._seekBriefing();
+  }
+
+  _seekBriefing() {
+    const sec = this.$?.oBriefSec;
+    if (Date.now() < (this._briefUntil || 0) && this._tab === "overview" && sec && !sec.hidden) sec.scrollIntoView({ block: "start" });
   }
 
   /** Kamin und Speicher aus den aktuellen Zuständen: Temperaturen, brennt, bereit, liefert. */
@@ -2380,7 +2479,7 @@ class EnergyHubPanel extends HTMLElement {
     $.oHours = h("div", { class: "plots" });
     $.oFind = h("div", {});
     $.oBrief = h("div", {});
-    $.oBriefSec = h("section", { hidden: true }, h("h2", {}, "Briefing"), $.oBrief);
+    $.oBriefSec = h("section", { class: "brief-sec", hidden: true }, h("h2", {}, "Morgenbriefing"), $.oBrief);
     $.oBalHead = h("h2", {}, "Strom heute: woher er kam, wohin er ging");
     $.oHoursHead = h("h2", {}, "Heute, Stunde für Stunde");
     return h("main", { hidden: true },

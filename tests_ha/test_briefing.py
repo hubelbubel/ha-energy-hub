@@ -1,12 +1,14 @@
 """Morgenbriefing in einem echten Home Assistant: Prognose-Schnittstelle und Langzeitstatistik."""
 from __future__ import annotations
 
+import io
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
 import custom_components.energy_hub  # noqa: F401 - damit Home Assistant diesen Ordner nimmt
 import pytest
+from PIL import Image
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.core import HomeAssistant
@@ -43,8 +45,11 @@ def _zaehler(hass: HomeAssistant, entity_id: str, start: datetime, stunden: list
 
 
 @pytest.mark.parametrize("mit_schnittstelle", [True, False])
-async def test_briefing(hass: HomeAssistant, freezer: Any, mit_schnittstelle: bool) -> None:
+async def test_briefing(
+    hass: HomeAssistant, freezer: Any, hass_client: Any, hass_client_no_auth: Any, mit_schnittstelle: bool
+) -> None:
     await hass.config.async_update(latitude=51.0, longitude=10.0, time_zone="Europe/Berlin")
+    wirklich = dt_util.utcnow()
     jetzt = datetime(2026, 12, 24, 7, 0, 30, tzinfo=dt_util.get_time_zone("Europe/Berlin"))
     freezer.move_to(jetzt)
     mitternacht = jetzt.replace(hour=0, minute=0, second=0)
@@ -99,9 +104,22 @@ async def test_briefing(hass: HomeAssistant, freezer: Any, mit_schnittstelle: bo
         assert ctrl.briefing.source == "sensoren"
         assert [d["pv_kwh"] for d in data["days"]] == [0.5, 9.0]
         assert data["wash"].startswith("Mit der Wäsche besser warten: Morgen")
-    morgens = [ruf for ruf in gesendet if "Morgenbriefing" in ruf.data["title"]]
-    assert len(morgens) == 1
     zustand = hass.states.get("sensor.energy_hub_morgenbriefing") or hass.states.get("sensor.energy_hub_morning_briefing")
     assert zustand.state == data["goal"]
     assert zustand.attributes["days"] == data["days"]
+    morgens = [ruf.data for ruf in gesendet if ruf.data["title"].endswith("kWh Sonne")]
+    assert len(morgens) == 1
+    adresse = morgens[0]["data"]["image"]
+    assert adresse == "/api/energy_hub/briefing/2026-12-24.png"
+    freezer.move_to(wirklich)  # der Zugang aus der Testumgebung gilt nur jetzt
+    ohne = await hass_client_no_auth()
+    assert (await ohne.get(adresse)).status == 401
+    mit = await hass_client()
+    for neustart in (False, True):
+        if neustart:
+            ctrl.briefing.picture = None
+        antwort = await mit.get(adresse)
+        assert antwort.status == 200 and antwort.content_type == "image/png"
+        bild = Image.open(io.BytesIO(await antwort.read()))
+        assert bild.width == 1074 and bild.height > 800
     assert await hass.config_entries.async_unload(entry.entry_id)

@@ -30,7 +30,7 @@ Unten schwebt die Reiterleiste mit Übersicht, Strom, Vorrang und Wärme; direkt
 
 - der Tag in einem Satz: wie weit sich das Haus heute selbst mit Strom versorgt hat, was es gerade verbraucht, was die Heizung tut
 - Strombilanz von heute als zwei Balken auf gleicher Skala: woher der Strom kam (Dach, Batterie, Netz) und wohin er ging (Wärmepumpe, Wallbox, weitere Verbraucher, übriges Haus, Batterie, Einspeisung)
-- Briefing: Ziel für heute, Rat zur Wäsche, wie weit Dach und Akku reichen, Verbrauch im Vergleich zur Vorwoche und die Sonne der nächsten Tage (siehe „Morgenbriefing“)
+- Briefing: Ziel für heute, Rat zur Wäsche, wie weit Dach und Akku reichen, Verbrauch im Vergleich zur Vorwoche und die Sonne der nächsten Tage als Grafik, dazu der ausführliche Text (siehe „Morgenbriefing“)
 - „Heute, Stunde für Stunde“: Verbrauch je Stunde nach Herkunft, dazu die Erzeugung vom Dach als Linie
 - Auswertung der letzten sieben Tage in drei Spalten: fällt auf, läuft gut, zur Einordnung
 
@@ -120,7 +120,7 @@ Die Aussagen zur Wärme erscheinen nur, wenn mindestens ein Sensor der Wärmepum
 
 ## Stand
 
-Version 1.4.0. Die Regellogik und die Abläufe im Regler sind durch 108 automatische Tests abgedeckt, die Prioritätenliste und die Wallbox durch 140, darunter der Vergleich mit der früheren go-e-Automation, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, das Morgenbriefing durch 22, die Exporte durch 16 und die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage, Logbuch, Anlagenbild, Reiter, Ablesung, Überschuss, Vorrang und Briefing durch 46 weitere. Das Morgenbriefing läuft dazu in einem echten Home Assistant mit erfundener Prognose und Langzeitstatistik; mit echten Werten von Helios Forecast ist es nicht geprüft. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers, die Benachrichtigungen, die Prioritätenliste und das Senden an den go-e sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chromium geprüft, einschließlich Erstellen und Herunterladen beider Exporte, der Reiterleiste mit `?tab=` und dem gezeigten Tag bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App ist das neue Design nicht geprüft. Die Karte fürs Dashboard ist nur in der Vorschau mit Beispieldaten geprüft, einschließlich Klick und Tastatur auf die Werte; ob sie im Karten-Dialog von Home Assistant erscheint und der Dialog mit dem Verlauf aufgeht, ist nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
+Version 1.5.0. Die Regellogik und die Abläufe im Regler sind durch 108 automatische Tests abgedeckt, die Prioritätenliste und die Wallbox durch 140, darunter der Vergleich mit der früheren go-e-Automation, die Auffälligkeiten und Benachrichtigungen durch 21, das Änderungsprotokoll durch 2, das Morgenbriefing durch 27, die Exporte durch 16 und die Rechnungen für Strom, Wärmepumpe, Auswertung, Tage, Logbuch, Anlagenbild, Reiter, Ablesung, Überschuss, Vorrang und Briefing durch 48 weitere. Das Morgenbriefing läuft dazu in einem echten Home Assistant mit erfundener Prognose und Langzeitstatistik; dort ist auch das Bild für die Benachrichtigung geprüft, samt Abruf nur mit Anmeldung. Mit echten Werten von Helios Forecast und in der Companion-App ist es nicht geprüft. Die zweite Stufe, „für die Wärmepumpe übrig“, die gelernte Leistung der Wärmepumpe, die gelernte Kapazität des Akkus, das Nachladen des Warmwassers, die Benachrichtigungen, die Prioritätenliste und das Senden an den go-e sind nur mit nachgebildetem Home Assistant und Beispieldaten geprüft; ob die Companion-App die Meldungen wie beschrieben gruppiert und ersetzt, ist nicht geprüft. Mit Beispieldaten geprüft ist auch, wie das Panel ohne Wärmepumpe, mit nicht erreichbarer Wärmepumpe und nur mit Strom aussieht. Das Panel ist mit Beispieldaten in Chromium geprüft, einschließlich Erstellen und Herunterladen beider Exporte, der Reiterleiste mit `?tab=` und dem gezeigten Tag bis zum ersten Tag mit Daten, auch für Tage, von denen nur noch Stundenwerte da sind. In der Home-Assistant-App ist das neue Design nicht geprüft. Die Karte fürs Dashboard ist nur in der Vorschau mit Beispieldaten geprüft, einschließlich Klick und Tastatur auf die Werte; ob sie im Karten-Dialog von Home Assistant erscheint und der Dialog mit dem Verlauf aufgeht, ist nicht geprüft. **In einem laufenden Home Assistant und an einer echten Wärmepumpe ist die Integration noch nicht gelaufen.** Deshalb startet sie im Probebetrieb: Sie protokolliert, was sie tun würde, und sendet nichts.
 
 ## Strom der Wärmepumpe: gemessen oder gerechnet
 
@@ -397,7 +397,19 @@ Nach dem Speichern eines neuen Dienstes oder Umfangs kommt eine Testnachricht. G
 
 ## Morgenbriefing
 
-Einmal am Tag (Standard 07:00 Uhr) geht das Briefing an denselben Dienst, unabhängig vom Umfang. Ein Tipp in der Companion-App öffnet die Übersicht. Uhrzeit und Schalter stehen im Schritt „Benachrichtigung“. Fehlt zur eingestellten Zeit die Prognose oder ist das Handy nach einem Neustart noch nicht angemeldet, kommt die Meldung bis zu 3 h später nach, danach an dem Tag nicht mehr. In der Übersicht steht das Briefing immer und wird alle 10 min neu gerechnet; für heute zählt nur, was noch kommt.
+Einmal am Tag (Standard 07:00 Uhr) geht das Briefing an denselben Dienst, unabhängig vom Umfang. In der Companion-App steht nur der Ertrag für heute und ein Satz dazu; gedrückt halten zeigt die Grafik, ein Tipp öffnet das Morgenbriefing in der Übersicht. Andere Dienste bekommen den ausführlichen Text ohne Bild. Uhrzeit und Schalter stehen im Schritt „Benachrichtigung“. Fehlt zur eingestellten Zeit die Prognose oder ist das Handy nach einem Neustart noch nicht angemeldet, kommt die Meldung bis zu 3 h später nach, danach an dem Tag nicht mehr. In der Übersicht steht das Briefing immer und wird alle 10 min neu gerechnet; für heute zählt nur, was noch kommt.
+
+**Grafik:** in Meldung und Übersicht gleich, die Zahlen unter der Grafik nur mit Langzeitstatistik der Zähler.
+
+| Teil | Bedeutung |
+|---|---|
+| Sonne heute | Prognose für den ganzen Tag; „nur“ steht dabei, wenn morgen weniger als die Hälfte kommt |
+| Tagesverlauf | kWh je Stunde ab 0,02 kWh, gestrichelt der Grundverbrauch, hinterlegt das beste Zeitfenster |
+| Nächste Tage | gold mit Waschmaschine: reicht für ein großes Gerät; grau: zu wenig übrig |
+| Eigener Strom heute | Anteil aus Dach und Akku am Verbrauch von jetzt bis Mitternacht |
+| Verbrauch, 7 Tage | gegen die 7 Tage davor |
+
+Das Bild liegt unter `/api/energy_hub/briefing/<Datum>.png`, nur mit Anmeldung. Unterwegs lädt es das Handy nur, wenn es Home Assistant von dort erreicht. Lässt es sich nicht zeichnen, kommt der ausführliche Text; der Grund steht in der Diagnose. Die Schrift darin ist Inter (SIL Open Font License, `fonts/OFL.txt`).
 
 **Prognose:** Energy Hub fragt die Integration, zu der die Prognose aus dem Schritt Photovoltaik gehört, über dieselbe Schnittstelle wie das Energie-Dashboard. Helios Forecast liefert so sieben Tage stundenweise, auch wenn die Sensoren der späteren Tage abgeschaltet sind. Hat die Integration diese Schnittstelle nicht, nimmt Energy Hub die beiden Sensoren für heute und morgen und verteilt die Tagessumme auf die hellen Stunden.
 

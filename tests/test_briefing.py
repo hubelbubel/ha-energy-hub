@@ -204,6 +204,41 @@ def test_ganzes_briefing_auch_ohne_verbrauch():
     assert b.build({}, SEVEN) is None
 
 
+def test_grafik_zeigt_heute_je_stunde_mit_bestem_fenster():
+    data = b.build(sun(8, 1, 2, 1), SEVEN)
+    hours = data["chart"]["hours"]
+    assert sum(x["pv_kwh"] for x in hours) == pytest.approx(8, abs=0.1)
+    assert [x["hour"] for x in hours] == list(range(hours[0]["hour"], hours[-1]["hour"] + 1))
+    best = [x["hour"] for x in hours if x["best"]]
+    assert len(best) == 3
+    assert data["chart"]["wash"] == {"title": "Heute waschen", "text": f"{best[0]}–{best[0] + 3} Uhr", "good": True}
+    assert data["chart"]["next"] == "morgen nur 1,0 kWh ↘"
+    assert data["chart"]["tiles"] == []
+    assert b.push_title(data) == "Heute 8,0 kWh Sonne"
+    assert data["push"] == f"Große Geräte zwischen {best[0]} und {best[0] + 3} Uhr laufen lassen."
+
+
+def test_grafik_bei_wenig_sonne():
+    warten = b.build(sun(0.05, 1, 9, 1), SEVEN)
+    assert warten["chart"]["wash"]["title"] == "Waschen besser" and warten["chart"]["wash"]["text"].startswith("Sa, ")
+    assert warten["push"].startswith("Große Geräte besser aufschieben: Am Samstag zwischen")
+    assert warten["chart"]["next"] == "morgen 1,0 kWh ↗"
+    nie = b.build(sun(0, 0.1, 0.1, 0.1), SEVEN)
+    assert nie["chart"]["hours"] == [] and nie["chart"]["next"] == "morgen 0,1 kWh →"
+    assert not nie["chart"]["wash"]["good"] and "zu wenig Sonne" in nie["push"]
+
+
+def test_kennzahlen_unter_der_grafik():
+    day = b.Day(TODAY, 7, 7, 10, 6, 1, None, "wenig", None, 60)
+    load = b.Load(known=True)
+    own, week = b.tiles(day, load, b.Battery(10, 20), SEVEN.replace(hour=19), b.Trend(23.1, 0.09, -3))
+    assert (own["value"], own["share"], own["notes"]) == ("40 %", 0.4, ["Akku bis etwa 19 Uhr"])
+    assert (week["value"], week["notes"]) == ("↗ 9 % mehr", ["23,1 kWh am Tag", "draußen 3 °C kälter"])
+    assert b.tiles(day, load, None, None, b.Trend(20, 0.01))[1]["value"] == "→ wie zuvor"
+    assert b.tiles(day, b.Load(), None, None, b.Trend(20)) == [
+        {"label": "Verbrauch, 7 Tage", "value": "20,0 kWh", "share": None, "notes": ["im Schnitt am Tag"]}]
+
+
 # ----------------------------------------------------------------- Home Assistant
 def test_prognose_der_schnittstelle_je_stunde():
     got = bc.forecast_by_hour({
@@ -242,8 +277,15 @@ def make(**extra):
     return hass, ctrl
 
 
+@pytest.fixture(autouse=True)
+def bild(monkeypatch):
+    """Pillow gibt es hier nicht; das echte Bild prüft tests_ha/test_briefing.py."""
+    monkeypatch.setattr(bc, "draw", lambda data: b"PNG")
+
+
 def sent(hass):
-    return [data for _service, data in hass.services.sent if "Morgenbriefing" in data["title"]]
+    return [data for _service, data in hass.services.sent
+            if "Morgenbriefing" in data["title"] or data.get("data", {}).get("clickAction", "").endswith("briefing=1")]
 
 
 def test_meldung_kommt_einmal_am_morgen_und_oeffnet_das_panel():
@@ -255,9 +297,10 @@ def test_meldung_kommt_einmal_am_morgen_und_oeffnet_das_panel():
             await ctrl.briefing.async_tick()
             assert len(sent(hass)) == count, (hour, minute)
         data = sent(hass)[0]
-        assert data["title"] == "Energy Hub · Morgenbriefing"
-        assert "Wäsche: Am besten heute waschen" in data["message"]
-        assert data["data"]["clickAction"] == data["data"]["url"] == "/energy-hub?tab=overview"
+        assert data["title"] == "Heute 8,0 kWh Sonne"
+        assert data["message"].startswith("Große Geräte zwischen") and "\n" not in data["message"]
+        assert data["data"]["clickAction"] == data["data"]["url"] == "/energy-hub?tab=overview&briefing=1"
+        assert data["data"]["image"] == "/api/energy_hub/briefing/2026-12-24.png"
         # Neustart am selben Morgen: keine zweite Meldung
         again = controller.Controller(hass, ctrl.entry)
         again.briefing._forecast, again.briefing._statistics = ctrl.briefing._forecast, ctrl.briefing._statistics
@@ -266,6 +309,27 @@ def test_meldung_kommt_einmal_am_morgen_und_oeffnet_das_panel():
         assert len(sent(hass)) == 1
         assert ctrl.snapshot()["briefing"]["goal"]
         assert ctrl._data["briefing_predicted"] == {"2026-12-24": 8.0}
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("service", [PHONE, "telegram"])
+def test_ohne_bild_kommt_der_ausfuehrliche_text(monkeypatch, service):
+    def kaputt(_data):
+        raise OSError("keine Schrift")
+
+    monkeypatch.setattr(bc, "draw", kaputt)
+
+    async def run():
+        hass, ctrl = make(**{c.CONF_NOTIFY_SERVICE: f"notify.{service}"})
+        hass.services.notify.add(service)
+        await ctrl.async_start()
+        fake_ha.CLOCK.now = SEVEN
+        await ctrl.briefing.async_tick()
+        data = sent(hass)[0]
+        assert data["title"] == "Energy Hub · Morgenbriefing"
+        assert "Wäsche: Am besten heute waschen" in data["message"]
+        assert "image" not in data.get("data", {})
+        assert ctrl.briefing.picture_error == ("keine Schrift" if service == PHONE else None)
     asyncio.run(run())
 
 

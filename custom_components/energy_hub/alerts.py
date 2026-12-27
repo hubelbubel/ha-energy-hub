@@ -291,6 +291,9 @@ class Message:
     end: bool = False
     # Seite, die ein Tipp auf die Meldung öffnet (nur Companion-App)
     url: str | None = None
+    # Eigene Überschrift statt „Energy Hub · title“ und Bild (nur Companion-App)
+    heading: str | None = None
+    image: str | None = None
 
 
 def _recent(memo: dict[str, Any], now: datetime, daily: bool) -> bool:

@@ -584,7 +584,22 @@ test("briefingDays: Balken im Verhältnis zum sonnigsten Tag, Zeitfenster in Ort
   assert.equal(days[0].when, "11–14 Uhr");
   assert.equal(days[0].kwh, "4,0 kWh");
   assert.equal(days[1].when, "");
+  assert.equal(days[0].value, "4,0");
   assert.match(days[1].text, /ein großes Gerät/);
   assert.deepEqual(m.briefingDays(undefined), []);
   assert.equal(m.windowText("2026-12-24T22:00:00+01:00", "2026-12-25T00:00:00+01:00"), "22–24 Uhr");
+});
+
+test("briefingHours: Höhen am höchsten Wert, lange Tage nur jede zweite Stunde beschriftet", () => {
+  const rows = m.briefingHours([{ hour: 11, pv_kwh: 2, base_kwh: 0.5, best: true }, { hour: 12, pv_kwh: 1, base_kwh: 0.5, best: false }]);
+  assert.deepEqual(rows.map((x) => [x.height, x.base, x.label]), [[100, 25, "11"], [50, 25, "12"]]);
+  assert.equal(rows[0].title, "11–12 Uhr: 2,0 kWh Sonne, 0,5 kWh Grundverbrauch");
+  const long = m.briefingHours(Array.from({ length: 16 }, (_, i) => ({ hour: 5 + i, pv_kwh: 1, base_kwh: 0, best: false })));
+  assert.deepEqual(long.slice(0, 3).map((x) => x.label), ["5", "", "7"]);
+  assert.deepEqual(m.briefingHours(undefined), []);
+});
+
+test("wantsBriefing: nur der Link aus der Benachrichtigung", () => {
+  assert.equal(m.wantsBriefing("?tab=overview&briefing=1"), true);
+  assert.equal(m.wantsBriefing("?tab=overview"), false);
 });

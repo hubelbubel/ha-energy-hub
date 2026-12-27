@@ -1,6 +1,7 @@
 """Morgenbriefing an Home Assistant: Prognose und Verbrauch holen, morgens verschicken."""
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta, timezone
 import logging
 import math
@@ -10,7 +11,8 @@ from homeassistant.util import dt as dt_util
 
 from . import const as c
 from .alerts import Message
-from .briefing import Battery, build, hourly_use, push_text
+from .briefing import Battery, build, hourly_use, push_text, push_title
+from .briefing_picture import draw
 
 if TYPE_CHECKING:
     from .controller import Controller
@@ -77,6 +79,9 @@ class BriefingControl:
         self.source: str | None = None
         self.error: str | None = None
         self.series: dict[str, Series] = {}
+        # Bild der letzten Meldung; das Handy lädt es erst beim Ansehen
+        self.picture: bytes | None = None
+        self.picture_error: str | None = None
         self._refreshed: datetime | None = None
         self._statistics_at: datetime | None = None
 
@@ -240,9 +245,29 @@ class BriefingControl:
             return  # das Handy ist nach einem Neustart noch nicht angemeldet
         self._ctrl._data["briefing_sent"] = today
         self._ctrl._save()
-        await self._ctrl.async_send(
-            Message("Morgenbriefing", push_text(self.data), issue=True, key="briefing", url=f"/{c.PANEL_URL_PATH}?tab=overview")
-        )
+        url = f"/{c.PANEL_URL_PATH}?tab=overview&briefing=1"
+        message = Message("Morgenbriefing", push_text(self.data), issue=True, key="briefing", url=url)
+        if service.startswith("mobile_app_") and await self._draw(self.data):
+            # Ein Satz genügt, der Rest steht im Bild. Das Datum in der Adresse umgeht den Zwischenspeicher.
+            message = replace(
+                message, heading=push_title(self.data), text=self.data["push"], image=f"{c.BRIEFING_URL}/{today}.png"
+            )
+        await self._ctrl.async_send(message)
+
+    async def _draw(self, data: dict[str, Any]) -> bytes | None:
+        """Bild zeichnen; gelingt es nicht, kommt die Meldung mit dem ausführlichen Text."""
+        try:
+            self.picture = await self._hass.async_add_executor_job(draw, data)
+            self.picture_error = None
+        except Exception as err:  # noqa: BLE001 - ohne Bild ist besser als keine Meldung
+            _LOGGER.warning("Die Grafik zum Morgenbriefing ließ sich nicht zeichnen: %s", err)
+            self.picture = None
+            self.picture_error = str(err)
+        return self.picture
+
+    async def async_picture(self) -> bytes | None:
+        """Bild der letzten Meldung, nach einem Neustart neu gezeichnet."""
+        return self.picture or (await self._draw(self.data) if self.data else None)
 
     def snapshot(self) -> dict[str, Any] | None:
         """Fürs Panel: das Briefing oder warum es fehlt."""

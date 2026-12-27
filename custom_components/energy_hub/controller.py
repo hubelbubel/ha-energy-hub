@@ -1280,7 +1280,7 @@ class Controller:
         for message in messages:
             if not wanted(message, level):
                 continue
-            data: dict[str, Any] = {"title": f"{c.TITLE} · {message.title}", "message": message.text}
+            data: dict[str, Any] = {"title": message.heading or f"{c.TITLE} · {message.title}", "message": message.text}
             if service.startswith("mobile_app_"):
                 # Companion-App: alles in einer Gruppe; „wieder in Ordnung“ ersetzt die Warnung
                 extra = {"group": c.DOMAIN}
@@ -1289,6 +1289,8 @@ class Controller:
                 if message.url:
                     # Android liest clickAction, iOS url
                     extra["clickAction"] = extra["url"] = message.url
+                if message.image:
+                    extra["image"] = message.image
                 data["data"] = extra
             try:
                 await self.hass.services.async_call("notify", service, data, blocking=False)

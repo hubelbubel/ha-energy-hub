@@ -7,9 +7,11 @@ from .alerts import LEVEL_ISSUES
 from .logic import MODE_BOOST, MODE_NORMAL, MODE_SETBACK, MODE_STRONG
 
 DOMAIN = "energy_hub"
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 TITLE = "Energy Hub"
 
+# Bild zum Morgenbriefing, nur mit Anmeldung
+BRIEFING_URL = "/api/energy_hub/briefing"
 PANEL_URL_PATH = "energy-hub"
 PANEL_COMPONENT = "energy-hub-panel"
 PANEL_TITLE = "Energie"

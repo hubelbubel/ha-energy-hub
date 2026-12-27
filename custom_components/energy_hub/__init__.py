@@ -16,6 +16,7 @@ from homeassistant.helpers import issue_registry as ir
 from . import const as c
 from .controller import Controller
 from .logic import requests_electric_heating
+from .briefing_view import BriefingPictureView
 from .websocket_api import async_register_websocket
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
@@ -52,6 +53,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergyHubConfigEntry) ->
             [StaticPathConfig(c.STATIC_URL, str(Path(__file__).parent / "frontend"), False)]
         )
         async_register_websocket(hass)
+        hass.http.register_view(BriefingPictureView())
         # Karte fürs Dashboard: auf jeder Seite geladen, damit sie im Karten-Dialog erscheint
         frontend.add_extra_js_url(hass, f"{c.STATIC_URL}/energy-hub-card.js?v={c.VERSION}")
         _register_services(hass)
