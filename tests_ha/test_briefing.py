@@ -60,8 +60,10 @@ async def test_briefing(
 
     async def hole(_hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
         assert entry_id == prognose.entry_id
+        # Immer ab heute: Nach dem Sprung auf die wirkliche Uhrzeit rechnet das Briefing neu
+        heute_0_uhr = dt_util.now().replace(hour=0, minute=0, second=0, microsecond=0)
         return {"wh_hours": {
-            (mitternacht + timedelta(days=tag, hours=h)).isoformat(): 1500 if tag == 2 and 10 <= h < 15 else 100 if 10 <= h < 15 else 0
+            (heute_0_uhr + timedelta(days=tag, hours=h)).isoformat(): 1500 if tag == 2 and 10 <= h < 15 else 100 if 10 <= h < 15 else 0
             for tag in range(7) for h in range(24)
         }}
 

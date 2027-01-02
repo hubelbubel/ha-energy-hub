@@ -2,6 +2,13 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.5.2 – 2027-01-02
+
+- Behoben: Ging der Befehl zum Ausschalten eines Geräts aus der Prioritätenliste verloren, blieb es an, weil Energy Hub dachte, du hättest es von Hand eingeschaltet. Jetzt wiederholt er den Befehl bis zu dreimal und meldet danach ein Problem.
+- Behoben: War der Schalter gerade nicht erreichbar, als du seinen Eintrag abgeschaltet hast, blieb das Gerät an. Jetzt geht es aus, sobald der Schalter wieder da ist.
+- Behoben: Meldet ein Sensor eine unsinnige Zahl („nan“), zählt das jetzt wie kein Messwert. Sie geht weder in die Regelung noch an den go-e.
+- Der Handbetrieb im Panel dauert höchstens 7 Tage oder bis du ihn beendest, wie schon beim Dienst.
+
 ## 1.5.1 – 2026-12-27
 
 - Behoben: In der iPhone-App verschwand die Tagesauswahl beim Scrollen hinter der Statusleiste. Der Kopf mit Tagesauswahl, Export, Menü und Einstellungen bleibt jetzt darunter stehen.

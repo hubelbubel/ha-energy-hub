@@ -317,6 +317,94 @@ def test_fehler_beim_schalten_wartet_und_wird_gemeldet():
     asyncio.run(run())
 
 
+def test_abgeschaltet_waehrend_der_schalter_fehlt_schaltet_spaeter_aus():
+    async def run():
+        hass, ctrl = anlage()
+        await ctrl.async_start()
+        entry_id = await ctrl.priority.async_save(bad())
+        await minuten(ctrl, 6)
+        hass.states.set(BAD, "unavailable")
+        await ctrl.priority.async_set_active(entry_id, False)
+        await minuten(ctrl, 3)
+        assert schaltungen(hass) == [("turn_on", BAD)]
+        assert ctrl.priority.is_on(entry_id)  # noch nicht vergessen
+        hass.states.set(BAD, "on")
+        await minuten(ctrl, 2)
+        assert schaltungen(hass) == [("turn_on", BAD), ("turn_off", BAD)]
+
+    asyncio.run(run())
+
+
+def test_loeschen_waehrend_der_schalter_fehlt_warnt():
+    async def run():
+        hass, ctrl = anlage()
+        await ctrl.async_start()
+        entry_id = await ctrl.priority.async_save(bad())
+        await minuten(ctrl, 6)
+        hass.states.set(BAD, "unavailable")
+        await ctrl.priority.async_delete(entry_id)
+        assert ctrl.priority.entry(entry_id) is None
+        assert any("vielleicht noch an" in e["text"] for e in ctrl._data["log"])
+
+    asyncio.run(run())
+
+
+def test_verlorenes_ausschalten_wird_wiederholt():
+    async def run():
+        hass, ctrl = anlage()
+        await ctrl.async_start()
+        entry_id = await ctrl.priority.async_save(bad())
+        await minuten(ctrl, 6)
+        hass.services.deaf.add(BAD)
+        await ctrl.priority.async_set_active(entry_id, False)
+        assert schaltungen(hass)[-1] == ("turn_off", BAD) and hass.states.get(BAD).state == "on"
+        await minuten(ctrl, 2)
+        hass.services.deaf.clear()
+        await minuten(ctrl, 2)
+        assert hass.states.get(BAD).state == "off" and not ctrl.problems
+        # Danach von Hand ein: Das bleibt an
+        davor = len(schaltungen(hass))
+        hass.states.set(BAD, "on")
+        await minuten(ctrl, 10)
+        assert len(schaltungen(hass)) == davor and hass.states.get(BAD).state == "on"
+
+    asyncio.run(run())
+
+
+def test_geraet_laesst_sich_nicht_ausschalten_wird_einmal_gemeldet():
+    async def run():
+        hass, ctrl = anlage()
+        await ctrl.async_start()
+        entry_id = await ctrl.priority.async_save(bad())
+        await minuten(ctrl, 6)
+        hass.services.deaf.add(BAD)
+        await ctrl.priority.async_set_active(entry_id, False)
+        await minuten(ctrl, 20)
+        assert schaltungen(hass).count(("turn_off", BAD)) == 1 + p.OFF_TRIES
+        assert sum(e["kind"] == "error" for e in ctrl._data["log"]) == 1
+        assert any("Reagiert nicht" in text for text in ctrl.problems)
+        hass.states.set(BAD, "off")
+        await minuten(ctrl, 1)
+        assert not ctrl.problems
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("wert", ["nan", "inf", "-inf"])
+def test_unsinniger_netzwert_geht_nicht_an_den_go_e(wert):
+    async def run():
+        hass, ctrl = anlage()
+        await ctrl.async_start()
+        await ctrl.priority.async_set_active("wallbox", True)
+        vorher = len(hass.services.calls)
+        hass.states.set(NETZ, wert)
+        await ctrl.priority.async_send()
+        assert len(hass.services.calls) == vorher
+        assert ctrl.priority.sent is None and "keinen Wert" in ctrl.priority.send_error
+
+    asyncio.run(run())
+
+
 def test_meldung_kommt_auch_beim_kleinen_umfang():
     async def run():
         hass, ctrl = anlage(**{c.CONF_NOTIFY_SERVICE: "notify.mobile_app_handy"})

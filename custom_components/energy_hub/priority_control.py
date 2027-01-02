@@ -52,6 +52,8 @@ class PriorityControl:
         self._available: dict[str, float | None] = {}
         self._errors: dict[str, str] = {}
         self._retry_at: dict[str, datetime] = {}
+        # Wie oft „aus“ wiederholt wurde, weil der Schalter an blieb
+        self._off_tries: dict[str, int] = {}
         self._switched_at: datetime | None = None
         # Wallbox: zuletzt gesendete Werte, Zeitpunkt und was das Senden verhindert
         self.sent: dict[str, float] | None = None
@@ -94,6 +96,10 @@ class PriorityControl:
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE, ""):
             return None
         return state.state == "on"
+
+    def _on_since(self, entry: dict[str, Any]) -> datetime | None:
+        """Seit wann der Schalter an ist; None, wenn er nicht an ist."""
+        return self.hass.states.get(entry["switch_entity"]).last_changed if self._is_on(entry) else None
 
     def _draw(self, entry: dict[str, Any]) -> float:
         """Was ein Eintrag gerade verbraucht. Ohne Leistungs-Sensor zählt die erwartete Leistung, solange er an ist."""
@@ -150,9 +156,22 @@ class PriorityControl:
                 entry, state, now, available=free, is_on=self._is_on(entry), draw_w=draws[entry_id],
                 limit_value=limit,
                 settling=self._switched_at is not None and (now - self._switched_at).total_seconds() < SETTLE_S,
+                on_since=self._on_since(entry), off_tries=self._off_tries.get(entry_id, 0),
             )
             self._available[entry_id] = free
             self._texts[entry_id] = step.text
+            if step.action == "off_again":
+                self._off_tries[entry_id] = self._off_tries.get(entry_id, 0) + 1
+                await self._switch(entry, state, step.state, False, step.text, now)
+                continue
+            if step.action == "stuck":
+                if entry_id not in self._errors:
+                    self._errors[entry_id] = step.text
+                    self._log("error", entry, "reagiert nicht", step.text, result="failed", always=True)
+                continue
+            if self._off_tries.get(entry_id) and not self._is_on(entry):
+                self._off_tries.pop(entry_id)
+                self._errors.pop(entry_id, None)
             if step.action in ("on", "off"):
                 await self._switch(entry, state, step.state, step.action == "on", step.text, now)
                 continue
@@ -184,6 +203,7 @@ class PriorityControl:
         self._states[entry_id] = new
         if on:
             self._switched_at = now
+            self._off_tries.pop(entry_id, None)
         self._log("load_on" if on else "load_off", entry, "eingeschaltet" if on else "ausgeschaltet", text,
                   result="sent", detail=f"{entity_id} → {'ein' if on else 'aus'}")
         return True
@@ -206,7 +226,9 @@ class PriorityControl:
         """Schaltet alles aus, was der Energy Hub eingeschaltet hat (beim Entfernen der Integration)."""
         for entry in self.entries:
             state = self._states.get(entry["id"])
-            if entry["kind"] == KIND_SWITCH and state and state.on and self._is_on(entry):
+            if entry["kind"] == KIND_SWITCH and state and state.on and self._is_on(entry) is None:
+                _LOGGER.warning("%s ist nicht erreichbar und bleibt vielleicht eingeschaltet", entry["switch_entity"])
+            elif entry["kind"] == KIND_SWITCH and state and state.on and self._is_on(entry):
                 if error := await self._call_switch(entry["switch_entity"], False):
                     _LOGGER.warning("%s ließ sich nicht ausschalten: %s", entry["switch_entity"], error)
         self._states.clear()
@@ -221,10 +243,14 @@ class PriorityControl:
                 self._retry_at.pop(entry["id"], None)
                 if not await self._switch(entry, state, LoadState(), False, text, dt_util.now()):
                     raise ValueError(f"{entry['name']} ließ sich nicht ausschalten: {self._errors[entry['id']]}")
+            elif self._is_on(entry) is None:
+                self._log("error", entry, "war nicht erreichbar",
+                          f"{text} {entry['switch_entity']} war dabei nicht erreichbar und ist vielleicht noch an. "
+                          "Bitte nachsehen.", result="failed", always=True)
         self._forget(entry["id"])
 
     def _forget(self, entry_id: str) -> None:
-        for memory in (self._states, self._texts, self._available, self._errors, self._retry_at):
+        for memory in (self._states, self._texts, self._available, self._errors, self._retry_at, self._off_tries):
             memory.pop(entry_id, None)
 
     async def _changed(self) -> None:
@@ -352,7 +378,7 @@ class PriorityControl:
     def problems(self) -> list[str]:
         out = [self.send_error] if self.send_error else []
         for entry in self.entries:
-            if entry["kind"] in FREE_KINDS and entry["active"]:
+            if entry["kind"] in FREE_KINDS and (entry["active"] or entry["id"] in self._errors):
                 if entry["id"] in self._errors:
                     out.append(f"{entry['name']} ließ sich nicht schalten: {self._errors[entry['id']]}")
                 gone = [entry[k] for k in ("switch_entity", "power_entity", "limit_entity")

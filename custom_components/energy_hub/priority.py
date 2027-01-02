@@ -6,7 +6,7 @@ verbraucht, zählt für die oberen deshalb als übrig; was weiter oben läuft, i
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 import json
 import re
@@ -28,6 +28,8 @@ OFF_SHARE = 0.8
 SETTLE_S = 120
 # So lange darf ein Schalter brauchen, bis er den neuen Zustand meldet; erst danach war es die Hand
 CONFIRM_S = 60
+# So oft wird „aus“ wiederholt, wenn der Befehl beim Gerät nicht ankommt
+OFF_TRIES = 3
 # Ein Gerät ohne Schalter gilt ab diesem Anteil seiner Leistung als laufend, dann kommt keine Meldung
 RUNNING_SHARE = 0.1
 
@@ -176,7 +178,7 @@ class LoadState:
 
 @dataclass(frozen=True)
 class Step:
-    """Ergebnis einer Prüfung: neues Gedächtnis, Handlung (on, off, notify oder keine), Text."""
+    """Ergebnis einer Prüfung: neues Gedächtnis, Handlung (on, off, off_again, stuck, paused, notify oder keine), Text."""
 
     state: LoadState
     action: str | None
@@ -208,8 +210,13 @@ def step_load(
     draw_w: float,
     limit_value: float | None,
     settling: bool,
+    on_since: datetime | None = None,
+    off_tries: int = 0,
 ) -> Step:
-    """Prüft einen freien Eintrag. is_on: gemeldeter Schaltzustand, None ohne Wert oder ohne Schalter."""
+    """Prüft einen freien Eintrag. is_on: gemeldeter Schaltzustand, None ohne Wert oder ohne Schalter.
+
+    on_since: seit wann der Schalter an ist; off_tries: wie oft „aus“ schon wiederholt wurde.
+    """
     today = now.date().isoformat()
     need = float(entry["power_w"])
     notify = entry["kind"] == KIND_NOTIFY
@@ -218,9 +225,19 @@ def step_load(
     def idle(text: str, *, action: str | None = None, **more: Any) -> Step:
         return Step(LoadState(changed=now if state.on else state.changed, **{**memory, **more}), action, text)
 
-    if not entry["active"]:
-        return idle("Abgeschaltet.", action="off" if state.on and not notify else None)
     fresh = state.changed is not None and (now - state.changed).total_seconds() < CONFIRM_S
+    if (
+        not notify and is_on and not state.on and not fresh
+        and on_since is not None and state.changed is not None and on_since <= state.changed
+    ):
+        # Seit dem eigenen Ausschalten war der Schalter nie aus: Der Befehl ging verloren, das war keine Hand
+        if off_tries < OFF_TRIES:
+            return Step(replace(state, changed=now), "off_again", "Das Ausschalten kam nicht an, neuer Versuch.")
+        return Step(state, "stuck", "Reagiert nicht auf das Ausschalten, bitte von Hand ausschalten.")
+    if not entry["active"]:
+        if state.on and not notify and is_on is None:
+            return Step(state, None, "Abgeschaltet. Der Schalter ist nicht verfügbar, ausgeschaltet wird, sobald er wieder da ist.")
+        return idle("Abgeschaltet.", action="off" if state.on and not notify else None)
     if not notify and state.on and is_on is False and not fresh:
         return idle("Von Hand ausgeschaltet, Pause bis Mitternacht.", action="paused", paused_on=today)
     if not notify and is_on is None:

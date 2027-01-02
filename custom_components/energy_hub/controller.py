@@ -5,6 +5,7 @@ import asyncio
 from collections.abc import Callable
 from datetime import datetime, time, timedelta
 import logging
+import math
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -461,6 +462,8 @@ class Controller:
             value = float(state.state)
         except ValueError:
             return None, ""
+        if not math.isfinite(value):
+            return None, ""  # „nan“ und „inf“ sind keine Messwerte; jeder Vergleich damit ginge falsch aus
         return value, str(state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) or "").strip().lower()
 
     def _state_w(self, entity_id: str) -> float | None:

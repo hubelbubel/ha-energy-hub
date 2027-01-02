@@ -134,3 +134,17 @@ async def test_hinweis_auf_die_flanschheizung_bis_zum_ausschalten(hass: HomeAssi
         await hass.async_block_till_done()
         assert issues.async_get_issue("energy_hub", "strong_heater") is None, anders
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_handbetrieb_ueber_das_panel_hat_eine_obergrenze(hass: HomeAssistant, hass_ws_client: Any) -> None:
+    """Gleiche Grenzen wie beim Dienst: 1 Minute bis 7 Tage; ohne Angabe gilt er bis zum Beenden."""
+    assert await async_setup_component(hass, "http", {})
+    entry = MockConfigEntry(domain="energy_hub", options={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    for minuten, ok in ((0, False), (1e9, False), (7 * 24 * 60, True), (None, True)):
+        await client.send_json_auto_id({"type": "energy_hub/set_override", "mode": "normal", "minutes": minuten})
+        assert (await client.receive_json())["success"] is ok, minuten
+    assert await hass.config_entries.async_unload(entry.entry_id)

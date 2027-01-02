@@ -70,7 +70,7 @@ async def ws_set_automation(
     {
         vol.Required("type"): f"{c.DOMAIN}/set_override",
         vol.Required("mode"): vol.In(c.MODES),
-        vol.Optional("minutes"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=1))),
+        vol.Optional("minutes"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=1, max=7 * 24 * 60))),
     }
 )
 @websocket_api.async_response

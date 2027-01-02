@@ -31,6 +31,7 @@ class State:
     def __init__(self, state, attributes=None) -> None:
         self.state = str(state)
         self.attributes = attributes or {}
+        self.last_changed = CLOCK.now
 
 
 class States:
@@ -42,7 +43,10 @@ class States:
 
     def set(self, entity_id, state, **attributes) -> None:
         old = self._states.get(entity_id)
-        self._states[entity_id] = State(state, {**(old.attributes if old else {}), **attributes})
+        new = State(state, {**(old.attributes if old else {}), **attributes})
+        if old and old.state == new.state:
+            new.last_changed = old.last_changed
+        self._states[entity_id] = new
 
 
 class HomeAssistantError(Exception):
@@ -62,6 +66,8 @@ class Services:
         self.sent: list[tuple[str, dict]] = []
         self.notify: set[str] = set()
         self.fail = False
+        # Entitäten, bei denen der Befehl unterwegs verloren geht
+        self.deaf: set[str] = set()
 
     def has_service(self, domain, service) -> bool:
         return domain != "notify" or service in self.notify
@@ -79,6 +85,8 @@ class Services:
             self.hass.states.set(data["entity_id"], data["option"])
         if (domain, service) == ("number", "set_value"):
             self.hass.states.set(data["entity_id"], data["value"])
+        if data.get("entity_id") in self.deaf:
+            return
         if domain == "homeassistant" and service in ("turn_on", "turn_off"):
             self.hass.states.set(data["entity_id"], "on" if service == "turn_on" else "off")
 

@@ -105,6 +105,23 @@ def test_smart_grid_boost_and_back():
     asyncio.run(run())
 
 
+def test_nan_beendet_das_anheben_und_wird_nicht_gelernt():
+    """Ein Sensor mit dem Zustand „nan“ zählt wie einer ohne Wert."""
+    async def run():
+        hass, ctrl = make(c.ACT_SMART_GRID, **{c.CONF_ENT_POWER_EL: "sensor.wp_leistung"})
+        hass.states.set("sensor.wp_leistung", "nan", unit_of_measurement="W")
+        await ctrl.async_start()
+        await sunny_until_boost(hass, ctrl)
+        assert ctrl.mode == "boost"
+        hass.states.set(SURPLUS, "nan")
+        for _ in range(12):
+            await tick(ctrl, 5)
+        assert ctrl.mode == "normal"
+        assert ctrl._data.get("run_w") is None
+
+    asyncio.run(run())
+
+
 def test_lost_setting_is_reapplied():
     async def run():
         hass, ctrl = make(c.ACT_SMART_GRID)
