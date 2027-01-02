@@ -39,6 +39,8 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 _TIMES = ("changed", "above_since", "below_since")
+# So lange darf der Netzanschluss schweigen, bevor sein letzter Wert nicht mehr an den go-e geht
+GRID_SILENT_S = 600
 
 
 class PriorityControl:
@@ -119,6 +121,11 @@ class PriorityControl:
         if value is None:
             return None
         return -value if self._ctrl.options[c.CONF_GRID_SIGN] == c.GRID_EXPORT_POSITIVE else value
+
+    def _grid_silent(self, now: datetime) -> bool:
+        """Meldet sich der Netzanschluss nicht mehr? Auch derselbe Wert noch einmal zählt als Meldung."""
+        state = self.hass.states.get(self._ctrl.options.get(c.CONF_ENT_GRID) or "")
+        return state is not None and (now - state.last_reported).total_seconds() > GRID_SILENT_S
 
     def heat_pump_sensors(self) -> list[str]:
         """Leistungs-Sensoren der Einträge, die der Wärmepumpe weichen (für den PV-Überschuss)."""
@@ -337,7 +344,7 @@ class PriorityControl:
         return goe_topic(o.get(c.CONF_GOE_TOPIC), (o.get(c.CONF_ENT_WALLBOX),))
 
     async def async_send(self, _now: datetime | None = None) -> None:
-        """Sendet Netz, PV und Akku an den go-e, alle 5 s. Ohne Netzwert nichts, dann verwirft er den alten."""
+        """Sendet Netz, PV und Akku an den go-e, alle 5 s. Ohne Netzwert oder mit einem hängenden nichts, dann verwirft er den alten."""
         if not self.wallbox.get("active"):
             self.sent = self.sent_at = self.send_error = None
             return
@@ -346,6 +353,11 @@ class PriorityControl:
             self.send_error = "Es fehlt die Seriennummer des go-e-Chargers (Einstellungen, Schritt Strom)."
         elif grid is None:
             self.send_error = "Der Netzanschluss liefert keinen Wert, deshalb wird nichts an den go-e gesendet."
+        elif self._grid_silent(dt_util.now()):
+            self.send_error = (
+                f"Der Netzanschluss meldet seit über {GRID_SILENT_S // 60} min nichts Neues, "
+                "deshalb wird nichts an den go-e gesendet."
+            )
         elif not self.hass.services.has_service("mqtt", "publish"):
             self.send_error = "MQTT ist in Home Assistant nicht eingerichtet, der go-e bekommt keine Werte."
         else:

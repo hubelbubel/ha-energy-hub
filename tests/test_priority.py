@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
-from test_controller import c, make, tick  # noqa: E402
+from test_controller import CLOCK, c, make, tick  # noqa: E402
 
 import energy_hub_under_test.priority as p  # noqa: E402
 
@@ -401,6 +401,29 @@ def test_unsinniger_netzwert_geht_nicht_an_den_go_e(wert):
         await ctrl.priority.async_send()
         assert len(hass.services.calls) == vorher
         assert ctrl.priority.sent is None and "keinen Wert" in ctrl.priority.send_error
+
+    asyncio.run(run())
+
+
+def test_haengender_netzwert_geht_nach_zehn_minuten_nicht_mehr_an_den_go_e():
+    async def run():
+        hass, ctrl = anlage()
+        await ctrl.async_start()
+        await ctrl.priority.async_set_active("wallbox", True)
+        wert = hass.states.get(NETZ).state
+        CLOCK.advance(minutes=8)
+        hass.states.set(NETZ, wert)  # derselbe Wert, aber frisch gemeldet
+        CLOCK.advance(minutes=9)
+        await ctrl.priority.async_send()
+        assert ctrl.priority.sent is not None
+        vorher = len(hass.services.calls)
+        CLOCK.advance(minutes=2)
+        await ctrl.priority.async_send()
+        assert len(hass.services.calls) == vorher and ctrl.priority.sent is None
+        assert "über 10 min nichts Neues" in ctrl.priority.problems()[0]
+        hass.states.set(NETZ, wert)
+        await ctrl.priority.async_send()
+        assert len(hass.services.calls) == vorher + 1 and not ctrl.priority.problems()
 
     asyncio.run(run())
 

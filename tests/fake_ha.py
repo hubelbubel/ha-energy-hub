@@ -31,7 +31,7 @@ class State:
     def __init__(self, state, attributes=None) -> None:
         self.state = str(state)
         self.attributes = attributes or {}
-        self.last_changed = CLOCK.now
+        self.last_changed = self.last_reported = CLOCK.now
 
 
 class States:

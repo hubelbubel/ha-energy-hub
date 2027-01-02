@@ -2,6 +2,10 @@
 
 Jede Version hat hier einen Abschnitt. Die CI übernimmt ihn als Text des Releases; den zeigt Home Assistant beim Update an. Ältere Versionen stehen nur im Verlauf auf GitHub.
 
+## 1.5.3 – 2027-01-02
+
+- Wallbox: Meldet der Sensor am Netzanschluss länger als 10 Minuten nichts Neues, schickt Energy Hub seinen alten Wert nicht mehr an den go-e und nennt das als Problem. Bisher konnte das Auto mit einem hängenden Wert weiterladen. Ein gleichbleibender, aber frisch gemeldeter Wert zählt als neu.
+
 ## 1.5.2 – 2027-01-02
 
 - Behoben: Ging der Befehl zum Ausschalten eines Geräts aus der Prioritätenliste verloren, blieb es an, weil Energy Hub dachte, du hättest es von Hand eingeschaltet. Jetzt wiederholt er den Befehl bis zu dreimal und meldet danach ein Problem.
